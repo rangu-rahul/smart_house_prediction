@@ -1,0 +1,517 @@
+{% extends 'base.html' %}
+{% block title %}EMI & Affordability Calculator | SmartHome AI{% endblock %}
+
+{% block content %}
+<style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+
+    :root {
+        --gold: #f59e0b;
+        --gold-dark: #d97706;
+        --navy: #0f172a;
+        --blue: #2563eb;
+    }
+
+    body { font-family: 'Inter', system-ui, sans-serif; background: #f1f5f9; }
+
+    .emi-hero {
+        background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 60%, #0f172a 100%);
+        padding: 40px 0 60px;
+        position: relative;
+        overflow: hidden;
+    }
+    .emi-hero::before {
+        content: '';
+        position: absolute; inset: 0;
+        background: radial-gradient(ellipse at 30% 50%, rgba(37,99,235,0.15) 0%, transparent 70%),
+                    radial-gradient(ellipse at 70% 30%, rgba(245,158,11,0.08) 0%, transparent 60%);
+    }
+    .hero-badge {
+        display: inline-flex; align-items: center; gap: 8px;
+        background: rgba(245,158,11,0.12); border: 1px solid rgba(245,158,11,0.3);
+        color: #fbbf24; border-radius: 50px; padding: 6px 16px;
+        font-size: 0.8rem; font-weight: 600; letter-spacing: 0.5px;
+        margin-bottom: 16px;
+    }
+    .hero-title { color: white; font-size: 2.4rem; font-weight: 900; margin-bottom: 8px; }
+    .hero-sub { color: rgba(255,255,255,0.5); font-size: 1rem; }
+
+    /* ── MAIN CARDS ── */
+    .calc-card {
+        background: white;
+        border-radius: 24px;
+        padding: 32px;
+        box-shadow: 0 4px 30px rgba(0,0,0,0.07);
+        margin-bottom: 24px;
+    }
+    .result-card {
+        background: linear-gradient(135deg, #0f172a, #1e3a5f);
+        border-radius: 24px;
+        padding: 32px;
+        color: white;
+        position: sticky;
+        top: 20px;
+        box-shadow: 0 8px 40px rgba(0,0,0,0.2);
+    }
+
+    /* ── INPUTS ── */
+    .input-group-modern { margin-bottom: 22px; }
+    .input-group-modern label {
+        font-size: 0.78rem; font-weight: 700; text-transform: uppercase;
+        letter-spacing: 0.8px; color: #64748b; margin-bottom: 8px; display: block;
+    }
+    .input-wrap {
+        display: flex; align-items: center;
+        background: #f8fafc; border: 2px solid #e2e8f0;
+        border-radius: 14px; overflow: hidden;
+        transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .input-wrap:focus-within {
+        border-color: #2563eb;
+        box-shadow: 0 0 0 4px rgba(37,99,235,0.08);
+    }
+    .input-prefix {
+        padding: 14px 16px; background: #f1f5f9;
+        color: #64748b; font-weight: 700; font-size: 0.9rem;
+        border-right: 2px solid #e2e8f0; white-space: nowrap;
+    }
+    .input-wrap input, .input-wrap select {
+        flex: 1; border: none; background: transparent;
+        padding: 14px 16px; font-size: 1rem; font-weight: 600;
+        color: #0f172a; outline: none;
+    }
+    .input-suffix {
+        padding: 14px 16px; color: #94a3b8; font-size: 0.85rem; white-space: nowrap;
+    }
+
+    /* Range slider */
+    .range-slider { width: 100%; margin-top: 8px; accent-color: #2563eb; cursor: pointer; }
+    .range-labels { display: flex; justify-content: space-between; font-size: 0.7rem; color: #94a3b8; margin-top: 4px; }
+
+    /* ── RESULT METRICS ── */
+    .emi-amount {
+        font-size: 3rem; font-weight: 900; color: #f59e0b;
+        line-height: 1; letter-spacing: -1px;
+    }
+    .metric-row {
+        display: flex; justify-content: space-between; align-items: center;
+        padding: 12px 0; border-bottom: 1px solid rgba(255,255,255,0.07);
+    }
+    .metric-row:last-child { border-bottom: none; }
+    .metric-label { font-size: 0.8rem; color: rgba(255,255,255,0.5); }
+    .metric-value { font-weight: 700; color: white; }
+
+    /* ── AFFORDABILITY BADGE ── */
+    .afford-badge {
+        border-radius: 16px; padding: 16px 20px;
+        margin-top: 20px; text-align: center; font-weight: 800;
+        font-size: 1.05rem; letter-spacing: 0.3px;
+    }
+
+    /* ── BREAKDOWN BARS ── */
+    .breakdown-bar { height: 8px; border-radius: 4px; background: #e2e8f0; overflow: hidden; margin-top: 6px; }
+    .breakdown-fill { height: 100%; border-radius: 4px; transition: width 0.6s cubic-bezier(.4,0,.2,1); }
+
+    /* ── AMORTIZATION TABLE ── */
+    .amort-table { width: 100%; border-collapse: collapse; font-size: 0.83rem; }
+    .amort-table th { background: #f8fafc; color: #64748b; text-transform: uppercase; font-size: 0.7rem; letter-spacing: 0.8px; padding: 10px 14px; text-align: right; }
+    .amort-table th:first-child { text-align: left; }
+    .amort-table td { padding: 10px 14px; border-bottom: 1px solid #f1f5f9; text-align: right; }
+    .amort-table td:first-child { text-align: left; font-weight: 600; }
+    .amort-table tr:hover td { background: #f8fafc; }
+
+    /* ── TIP CARDS ── */
+    .tip-card {
+        background: linear-gradient(135deg, #eff6ff, #dbeafe);
+        border: 1px solid #bfdbfe; border-radius: 16px; padding: 16px 20px;
+        margin-bottom: 12px;
+    }
+    .tip-card h6 { color: #1e40af; font-weight: 700; margin-bottom: 4px; font-size: 0.85rem; }
+    .tip-card p { color: #3b82f6; font-size: 0.8rem; margin: 0; }
+
+    /* Back button */
+    .btn-back {
+        display: inline-flex; align-items: center; gap: 8px;
+        color: rgba(255,255,255,0.7); text-decoration: none; font-size: 0.85rem;
+        font-weight: 600; transition: color 0.2s; margin-bottom: 24px;
+    }
+    .btn-back:hover { color: white; }
+
+    /* Donut chart */
+    #donutChart { width: 100%; max-width: 220px; display: block; margin: 0 auto; }
+</style>
+
+<!-- HERO -->
+<div class="emi-hero">
+    <div class="container position-relative">
+        <a href="javascript:history.back()" class="btn-back">← Back to Results</a>
+        <div class="hero-badge">🧮 Smart Finance Tool</div>
+        <div class="hero-title">EMI & Affordability Calculator</div>
+        <p class="hero-sub">Calculate your monthly installment and find out if this home fits your budget</p>
+
+        {% if prefill_location %}
+        <div style="margin-top:16px;display:inline-flex;align-items:center;gap:10px;
+                    background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);
+                    border-radius:12px;padding:10px 18px;">
+            <span style="font-size:0.78rem;color:rgba(255,255,255,0.5);text-transform:uppercase;letter-spacing:0.8px;">Pre-filled from</span>
+            <span style="font-weight:700;color:white;">📍 {{ prefill_location }}</span>
+            {% if prefill_bhk %}<span style="color:rgba(255,255,255,0.4)">·</span>
+            <span style="color:#fbbf24;font-weight:700;">{{ prefill_bhk }} BHK</span>{% endif %}
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- MAIN CONTENT -->
+<div class="container" style="margin-top:-30px; padding-bottom:60px;">
+    <div class="row g-4">
+
+        <!-- LEFT: Inputs -->
+        <div class="col-lg-7">
+
+            <!-- Property Details -->
+            <div class="calc-card">
+                <h5 class="fw-bold mb-1">🏠 Property Details</h5>
+                <p class="text-muted small mb-4">Enter the home price and down payment</p>
+
+                <div class="input-group-modern">
+                    <label>Home / Property Price</label>
+                    <div class="input-wrap">
+                        <span class="input-prefix">₹</span>
+                        <input type="number" id="homePrice"
+                               value="{{ prefill_price|default:'5000000' }}"
+                               min="100000" max="100000000" step="100000"
+                               oninput="syncSlider('homePrice','sliderPrice'); calculate()">
+                        <span class="input-suffix">Rupees</span>
+                    </div>
+                    <input type="range" class="range-slider" id="sliderPrice"
+                           min="100000" max="100000000" step="100000"
+                           value="{{ prefill_price|default:'5000000' }}"
+                           oninput="syncInput('sliderPrice','homePrice'); calculate()">
+                    <div class="range-labels"><span>₹1 L</span><span>₹10 Cr</span></div>
+                </div>
+
+                <div class="input-group-modern">
+                    <label>Down Payment</label>
+                    <div class="input-wrap">
+                        <span class="input-prefix">₹</span>
+                        <input type="number" id="downPayment" value="1000000" min="0"
+                               oninput="syncSlider('downPayment','sliderDP'); calculate()">
+                        <span class="input-suffix" id="dpPct">20%</span>
+                    </div>
+                    <input type="range" class="range-slider" id="sliderDP"
+                           min="0" max="10000000" step="50000" value="1000000"
+                           oninput="syncInput('sliderDP','downPayment'); calculate()">
+                </div>
+            </div>
+
+            <!-- Loan Details -->
+            <div class="calc-card">
+                <h5 class="fw-bold mb-1">🏦 Loan & Income Details</h5>
+                <p class="text-muted small mb-4">Your annual income helps assess affordability</p>
+
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <div class="input-group-modern mb-0">
+                            <label>Annual Salary / Income</label>
+                            <div class="input-wrap">
+                                <span class="input-prefix">₹</span>
+                                <input type="number" id="salary" value="1200000" min="100000"
+                                       oninput="calculate()">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="input-group-modern mb-0">
+                            <label>Interest Rate (p.a.)</label>
+                            <div class="input-wrap">
+                                <input type="number" id="interest" value="8.5" min="5" max="20" step="0.1"
+                                       oninput="syncSlider('interest','sliderInterest'); calculate()">
+                                <span class="input-suffix">% p.a.</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-12">
+                        <input type="range" class="range-slider" id="sliderInterest"
+                               min="5" max="20" step="0.1" value="8.5"
+                               oninput="syncInput('sliderInterest','interest'); calculate()">
+                        <div class="range-labels"><span>5%</span><span>12%</span><span>20%</span></div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="input-group-modern mb-0">
+                            <label>Loan Tenure</label>
+                            <div class="input-wrap">
+                                <input type="number" id="tenure" value="20" min="1" max="30"
+                                       oninput="syncSlider('tenure','sliderTenure'); calculate()">
+                                <span class="input-suffix">Years</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="input-group-modern mb-0">
+                            <label>Monthly Other EMIs</label>
+                            <div class="input-wrap">
+                                <span class="input-prefix">₹</span>
+                                <input type="number" id="otherEmi" value="0" min="0"
+                                       oninput="calculate()">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-12">
+                        <input type="range" class="range-slider" id="sliderTenure"
+                               min="1" max="30" step="1" value="20"
+                               oninput="syncInput('sliderTenure','tenure'); calculate()">
+                        <div class="range-labels"><span>1 yr</span><span>15 yrs</span><span>30 yrs</span></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Amortization -->
+            <div class="calc-card">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h5 class="fw-bold mb-0">📅 Yearly Amortization Schedule</h5>
+                    <span class="badge bg-primary rounded-pill" id="scheduleYears">20 yrs</span>
+                </div>
+                <div style="overflow-x:auto; max-height:320px; overflow-y:auto;">
+                    <table class="amort-table">
+                        <thead>
+                            <tr>
+                                <th>Year</th>
+                                <th>EMI Paid</th>
+                                <th>Principal</th>
+                                <th>Interest</th>
+                                <th>Balance</th>
+                            </tr>
+                        </thead>
+                        <tbody id="amortBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- RIGHT: Results -->
+        <div class="col-lg-5">
+            <div class="result-card">
+                <div class="text-center mb-4">
+                    <p style="color:rgba(255,255,255,0.5);font-size:0.75rem;text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;">Monthly EMI</p>
+                    <div class="emi-amount" id="emiDisplay">₹ --</div>
+                    <p style="color:rgba(255,255,255,0.4);font-size:0.8rem;margin-top:4px;">per month</p>
+                </div>
+
+                <!-- Donut -->
+                <div class="mb-4">
+                    <canvas id="donutChart" height="220"></canvas>
+                    <div class="d-flex justify-content-center gap-4 mt-3" style="font-size:0.75rem;">
+                        <span><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#2563eb;margin-right:5px;"></span>Principal</span>
+                        <span><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#f59e0b;margin-right:5px;"></span>Interest</span>
+                    </div>
+                </div>
+
+                <!-- Metrics -->
+                <div>
+                    <div class="metric-row">
+                        <span class="metric-label">🏠 Property Price</span>
+                        <span class="metric-value" id="mPrice">—</span>
+                    </div>
+                    <div class="metric-row">
+                        <span class="metric-label">💰 Down Payment</span>
+                        <span class="metric-value" id="mDP">—</span>
+                    </div>
+                    <div class="metric-row">
+                        <span class="metric-label">🏦 Loan Amount</span>
+                        <span class="metric-value" id="mLoan">—</span>
+                    </div>
+                    <div class="metric-row">
+                        <span class="metric-label">📊 Total Interest</span>
+                        <span class="metric-value text-warning" id="mInterest">—</span>
+                    </div>
+                    <div class="metric-row">
+                        <span class="metric-label">💸 Total Payment</span>
+                        <span class="metric-value" id="mTotal">—</span>
+                    </div>
+                    <div class="metric-row">
+                        <span class="metric-label">📅 Tenure</span>
+                        <span class="metric-value" id="mTenure">—</span>
+                    </div>
+                </div>
+
+                <!-- Affordability Verdict -->
+                <div class="afford-badge" id="affordBadge" style="background:rgba(255,255,255,0.05);color:rgba(255,255,255,0.4);">
+                    Calculating...
+                </div>
+
+                <!-- EMI-to-Income Breakdown -->
+                <div style="margin-top:20px;">
+                    <div class="d-flex justify-content-between mb-1" style="font-size:0.75rem;">
+                        <span style="color:rgba(255,255,255,0.5);">EMI / Monthly Income</span>
+                        <span style="color:white;font-weight:700;" id="emiRatioPct">—</span>
+                    </div>
+                    <div class="breakdown-bar">
+                        <div class="breakdown-fill" id="emiRatioBar" style="width:0%;background:#2563eb;"></div>
+                    </div>
+                    <div class="d-flex justify-content-between mt-1" style="font-size:0.65rem;color:rgba(255,255,255,0.3);">
+                        <span>0%</span><span>30% (ideal)</span><span>50%</span><span>100%</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tips -->
+            <div class="mt-3">
+                <h6 class="fw-bold mb-2 text-secondary small text-uppercase">💡 Finance Tips</h6>
+                <div class="tip-card">
+                    <h6>📐 50/30/20 Rule</h6>
+                    <p>Keep your total EMI below 30% of monthly income for a healthy financial life.</p>
+                </div>
+                <div class="tip-card">
+                    <h6>⬇️ Increase Down Payment</h6>
+                    <p>Every 5% extra down payment reduces your EMI significantly and saves on interest.</p>
+                </div>
+                <div class="tip-card">
+                    <h6>🏦 Compare Lenders</h6>
+                    <p>Even 0.5% rate difference on a ₹50L loan saves ~₹3.5L over 20 years.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+    // ── HELPERS ──
+    function syncSlider(inputId, sliderId) {
+        document.getElementById(sliderId).value = document.getElementById(inputId).value;
+    }
+    function syncInput(sliderId, inputId) {
+        document.getElementById(inputId).value = document.getElementById(sliderId).value;
+    }
+    function fmt(n) {
+        if (n >= 10000000) return '₹ ' + (n/10000000).toFixed(2) + ' Cr';
+        if (n >= 100000)   return '₹ ' + (n/100000).toFixed(2) + ' L';
+        return '₹ ' + Math.round(n).toLocaleString('en-IN');
+    }
+    function fmtShort(n) {
+        if (n >= 10000000) return '₹' + (n/10000000).toFixed(1) + 'Cr';
+        if (n >= 100000)   return '₹' + (n/100000).toFixed(1) + 'L';
+        return '₹' + Math.round(n).toLocaleString('en-IN');
+    }
+
+    // ── DONUT CHART ──
+    const donutCtx = document.getElementById('donutChart').getContext('2d');
+    const donutChart = new Chart(donutCtx, {
+        type: 'doughnut',
+        data: {
+            labels: ['Principal', 'Interest'],
+            datasets: [{ data: [50, 50], backgroundColor: ['#2563eb','#f59e0b'], borderWidth: 0, cutout: '72%' }]
+        },
+        options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    callbacks: { label: ctx => ' ' + ctx.label + ': ₹' + Math.round(ctx.raw).toLocaleString('en-IN') }
+                }
+            },
+            animation: { duration: 600, easing: 'easeInOutQuart' }
+        }
+    });
+
+    // ── MAIN CALCULATOR ──
+    function calculate() {
+        const price     = parseFloat(document.getElementById('homePrice').value)   || 0;
+        const dp        = parseFloat(document.getElementById('downPayment').value)  || 0;
+        const salary    = parseFloat(document.getElementById('salary').value)       || 0;
+        const ratePA    = parseFloat(document.getElementById('interest').value)     || 8.5;
+        const years     = parseInt(document.getElementById('tenure').value)         || 20;
+        const otherEmi  = parseFloat(document.getElementById('otherEmi').value)     || 0;
+
+        const loan      = Math.max(0, price - dp);
+        const months    = years * 12;
+        const rateM     = ratePA / 100 / 12;
+
+        // EMI formula
+        let emi = 0;
+        if (rateM > 0 && loan > 0) {
+            emi = loan * rateM * Math.pow(1 + rateM, months) / (Math.pow(1 + rateM, months) - 1);
+        } else {
+            emi = loan / months;
+        }
+        const totalPay  = emi * months;
+        const totalInt  = totalPay - loan;
+        const monthlyInc = salary / 12;
+        const dpPct     = price > 0 ? (dp / price * 100).toFixed(1) : 0;
+        const emiRatio  = monthlyInc > 0 ? ((emi + otherEmi) / monthlyInc * 100) : 0;
+
+        // Update displays
+        document.getElementById('emiDisplay').textContent = '₹ ' + Math.round(emi).toLocaleString('en-IN');
+        document.getElementById('dpPct').textContent = dpPct + '%';
+        document.getElementById('mPrice').textContent    = fmt(price);
+        document.getElementById('mDP').textContent       = fmt(dp) + ' (' + dpPct + '%)';
+        document.getElementById('mLoan').textContent     = fmt(loan);
+        document.getElementById('mInterest').textContent = fmt(totalInt);
+        document.getElementById('mTotal').textContent    = fmt(totalPay);
+        document.getElementById('mTenure').textContent   = years + ' years (' + months + ' months)';
+        document.getElementById('scheduleYears').textContent = years + ' yrs';
+
+        // Ratio bar
+        const barW = Math.min(100, emiRatio).toFixed(1);
+        document.getElementById('emiRatioPct').textContent = emiRatio.toFixed(1) + '%';
+        const ratioBar = document.getElementById('emiRatioBar');
+        ratioBar.style.width = barW + '%';
+        ratioBar.style.background = emiRatio <= 30 ? '#16a34a' : emiRatio <= 50 ? '#ca8a04' : '#dc2626';
+
+        // Affordability verdict
+        const badge = document.getElementById('affordBadge');
+        if (emiRatio <= 25) {
+            badge.style.cssText = 'background:#dcfce7;color:#166534;border-radius:16px;padding:16px 20px;margin-top:20px;text-align:center;font-weight:800;font-size:1rem;';
+            badge.innerHTML = '✅ Excellent Affordability<br><span style="font-size:0.8rem;font-weight:500;">EMI is well within your income — great choice!</span>';
+        } else if (emiRatio <= 35) {
+            badge.style.cssText = 'background:#dbeafe;color:#1e40af;border-radius:16px;padding:16px 20px;margin-top:20px;text-align:center;font-weight:800;font-size:1rem;';
+            badge.innerHTML = '👍 Good Affordability<br><span style="font-size:0.8rem;font-weight:500;">Comfortable range — manageable with your salary.</span>';
+        } else if (emiRatio <= 50) {
+            badge.style.cssText = 'background:#fef9c3;color:#854d0e;border-radius:16px;padding:16px 20px;margin-top:20px;text-align:center;font-weight:800;font-size:1rem;';
+            badge.innerHTML = '⚠️ Moderate Strain<br><span style="font-size:0.8rem;font-weight:500;">Try a longer tenure or higher down payment.</span>';
+        } else {
+            badge.style.cssText = 'background:#fee2e2;color:#991b1b;border-radius:16px;padding:16px 20px;margin-top:20px;text-align:center;font-weight:800;font-size:1rem;';
+            badge.innerHTML = '🚨 High Financial Risk<br><span style="font-size:0.8rem;font-weight:500;">EMI exceeds 50% of income — consider a cheaper property or higher income.</span>';
+        }
+
+        // Donut chart update
+        donutChart.data.datasets[0].data = [loan, totalInt];
+        donutChart.update();
+
+        // Amortization schedule (yearly)
+        buildAmortization(loan, rateM, emi, months, years);
+    }
+
+    function buildAmortization(loan, rateM, emi, months, years) {
+        const tbody = document.getElementById('amortBody');
+        tbody.innerHTML = '';
+        let balance = loan;
+        for (let y = 1; y <= years; y++) {
+            let yearPrincipal = 0, yearInterest = 0, yearEmi = 0;
+            for (let m = 0; m < 12; m++) {
+                if (balance <= 0) break;
+                const intPart = balance * rateM;
+                const prinPart = Math.min(emi - intPart, balance);
+                yearInterest  += intPart;
+                yearPrincipal += prinPart;
+                yearEmi       += emi;
+                balance       -= prinPart;
+            }
+            balance = Math.max(0, balance);
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td>Year ${y}</td>
+                <td>${fmtShort(yearEmi)}</td>
+                <td style="color:#2563eb">${fmtShort(yearPrincipal)}</td>
+                <td style="color:#f59e0b">${fmtShort(yearInterest)}</td>
+                <td style="font-weight:700">${fmtShort(balance)}</td>`;
+            tbody.appendChild(tr);
+        }
+    }
+
+    // Init on load
+    calculate();
+</script>
+{% endblock %}

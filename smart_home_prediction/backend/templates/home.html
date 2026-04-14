@@ -1,0 +1,92 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block content %}
+<div id="heroCarousel" class="carousel slide carousel-fade" data-bs-ride="carousel">
+    <div class="carousel-indicators">
+        <button type="button" data-bs-target="#heroCarousel" data-bs-slide-to="0" class="active"></button>
+        <button type="button" data-bs-target="#heroCarousel" data-bs-slide-to="1"></button>
+        <button type="button" data-bs-target="#heroCarousel" data-bs-slide-to="2"></button>
+    </div>
+    <div class="carousel-inner">
+        <div class="carousel-item active vh-100">
+            <div class="overlay"></div>
+            <img src="https://static.vecteezy.com/system/resources/previews/036/725/233/non_2x/ai-generated-real-estate-advertisment-background-with-copy-space-free-photo.jpg" class="d-block w-100 h-100 object-fit-cover" alt="Modern House">
+            <div class="carousel-caption d-flex flex-column justify-content-center h-100 text-start container">
+                <h1 class="display-3 fw-bold animate-up">Accurate Price Predictions</h1>
+                <p class="lead animate-up delay-1">Using advanced Machine Learning to value homes in Hyderabad.</p>
+                <div class="mt-4 animate-up delay-2">
+                    <a href="{% url 'login' %}" class="btn btn-warning btn-lg rounded-pill px-5 fw-bold text-dark">Try It Now</a>
+                </div>
+            </div>
+        </div>
+        <div class="carousel-item vh-100">
+            <div class="overlay"></div>
+            <img src="https://images.unsplash.com/photo-1512917774080-9991f1c4c750?ixlib=rb-1.2.1&auto=format&fit=crop&w=1920&q=80" class="d-block w-100 h-100 object-fit-cover" alt="Luxury Villa">
+            <div class="carousel-caption d-flex flex-column justify-content-center h-100 text-start container">
+                <h1 class="display-3 fw-bold animate-up">Live Environmental Data</h1>
+                <p class="lead animate-up delay-1">Real-time AQI, Flood Risk, and Commute analysis included.</p>
+                <div class="mt-4 animate-up delay-2">
+                    <a href="{% url 'about' %}" class="btn btn-outline-light btn-lg rounded-pill px-5 fw-bold">Learn More</a>
+                </div>
+            </div>
+        </div>
+         <div class="carousel-item active vh-100">
+            <div class="overlay"></div>
+            <img src="hhttps://assets.cntraveller.in/photos/612350146e4061a92317668b/master/pass/xanadu%20lead.jpg" class="d-block w-100 h-100 object-fit-cover" alt="Modern House">
+            <div class="carousel-caption d-flex flex-column justify-content-center h-100 text-start container">
+                <h1 class="display-3 fw-bold animate-up">Accurate Price Predictions</h1>
+                <p class="lead animate-up delay-1">Using advanced Machine Learning to value homes in Hyderabad.</p>
+                <div class="mt-4 animate-up delay-2">
+                    <a href="{% url 'login' %}" class="btn btn-warning btn-lg rounded-pill px-5 fw-bold text-dark">Try It Now</a>
+                </div>
+            </div>
+        </div>
+    </div>
+    <button class="carousel-control-prev" type="button" data-bs-target="#heroCarousel" data-bs-slide="prev">
+        <span class="carousel-control-prev-icon"></span>
+    </button>
+    <button class="carousel-control-next" type="button" data-bs-target="#heroCarousel" data-bs-slide="next">
+        <span class="carousel-control-next-icon"></span>
+    </button>
+</div>
+
+<section class="py-5 bg-light">
+    <div class="container py-5">
+        <div class="text-center mb-5">
+            <h6 class="text-warning fw-bold text-uppercase">Why Choose Us</h6>
+            <h2 class="fw-bold text-dark">Smarter Real Estate Decisions</h2>
+        </div>
+        
+        <div class="row g-4">
+            <div class="col-md-4">
+                <div class="card border-0 shadow-sm h-100 p-4 hover-card">
+                    <div class="icon-circle bg-primary text-white mb-3">
+                        <i class="fas fa-brain fs-4"></i>
+                    </div>
+                    <h4>AI Powered</h4>
+                    <p class="text-muted">Built on XGBoost algorithms trained on over 2,500 real property datasets.</p>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card border-0 shadow-sm h-100 p-4 hover-card">
+                    <div class="icon-circle bg-success text-white mb-3">
+                        <i class="fas fa-leaf fs-4"></i>
+                    </div>
+                    <h4>Live Livability</h4>
+                    <p class="text-muted">We fetch live Air Quality and Pollution data to ensure a healthy home.</p>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card border-0 shadow-sm h-100 p-4 hover-card">
+                    <div class="icon-circle bg-warning text-dark mb-3">
+                        <i class="fas fa-shield-alt fs-4"></i>
+                    </div>
+                    <h4>Safe Investments</h4>
+                    <p class="text-muted">Safety scores and Flood risk analysis help you avoid bad investments.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}

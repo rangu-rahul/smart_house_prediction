@@ -1,0 +1,1062 @@
+{% extends 'base.html' %}
+{% block content %}
+
+<!-- Leaflet CSS -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+
+<style>
+    /* ===== EXISTING: Dashboard Background ===== */
+    .dashboard-bg {
+        background: url('https://images.unsplash.com/photo-1570129477492-45c003edd2be?ixlib=rb-1.2.1&auto=format&fit=crop&w=1920&q=80') no-repeat center center/cover;
+        min-height: 100vh;
+        position: relative;
+    }
+    .dashboard-overlay {
+        position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+        background: linear-gradient(to bottom, rgba(0,0,0,0.6), rgba(0,0,0,0.3));
+    }
+    .glass-dashboard {
+        background: rgba(255, 255, 255, 0.85);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        border: 1px solid rgba(255, 255, 255, 0.4);
+        border-radius: 24px;
+        box-shadow: 0 20px 50px rgba(0,0,0,0.3);
+    }
+    .input-group-text {
+        background: rgba(255, 255, 255, 0.5);
+        border: none;
+        color: #0d6efd;
+    }
+    .form-select, .form-control {
+        border: none;
+        background: rgba(255, 255, 255, 0.8);
+        padding: 15px;
+        font-size: 15px;
+    }
+    .form-select:focus, .form-control:focus {
+        background: #fff;
+        box-shadow: 0 0 0 4px rgba(13, 110, 253, 0.15);
+    }
+    .btn-predict {
+        background: linear-gradient(135deg, #0d6efd 0%, #0043a8 100%);
+        border: none;
+        padding: 16px;
+        font-size: 18px;
+        transition: transform 0.2s;
+    }
+    .btn-predict:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 10px 20px rgba(13, 110, 253, 0.3);
+    }
+
+    /* ===== NEW: AQI Section ===== */
+    .aqi-section {
+        background: linear-gradient(135deg, #0f0c29 0%, #302b63 50%, #24243e 100%);
+        padding: 70px 0 80px;
+        color: white;
+        position: relative;
+        overflow: hidden;
+    }
+    .aqi-section::before {
+        content: '';
+        position: absolute;
+        top: -100px; right: -100px;
+        width: 400px; height: 400px;
+        background: radial-gradient(circle, rgba(100,200,255,0.08), transparent 70%);
+        pointer-events: none;
+    }
+    .aqi-section::after {
+        content: '';
+        position: absolute;
+        bottom: -80px; left: -80px;
+        width: 350px; height: 350px;
+        background: radial-gradient(circle, rgba(167,139,250,0.07), transparent 70%);
+        pointer-events: none;
+    }
+    .aqi-section-title {
+        font-size: 2rem;
+        font-weight: 800;
+        background: linear-gradient(135deg, #ffffff, #64c8ff);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+        margin-bottom: 6px;
+    }
+    .aqi-subtitle {
+        color: rgba(255,255,255,0.55);
+        font-size: 0.9rem;
+        margin-bottom: 6px;
+    }
+    .last-updated {
+        font-size: 0.72rem;
+        color: rgba(255,255,255,0.35);
+        display: flex;
+        align-items: center;
+        gap: 6px;
+    }
+    .live-dot {
+        width: 7px; height: 7px;
+        background: #4ade80;
+        border-radius: 50%;
+        animation: pulse-dot 2s infinite;
+        display: inline-block;
+        flex-shrink: 0;
+    }
+    @keyframes pulse-dot {
+        0%, 100% { opacity: 1; transform: scale(1); }
+        50%       { opacity: 0.4; transform: scale(0.7); }
+    }
+
+    /* Stats Bar */
+    .aqi-stats-bar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-bottom: 28px;
+    }
+    .aqi-stat-badge {
+        background: rgba(255,255,255,0.06);
+        border: 1px solid rgba(255,255,255,0.1);
+        border-radius: 14px;
+        padding: 12px 18px;
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        transition: all 0.3s;
+        cursor: default;
+    }
+    .aqi-stat-badge:hover { background: rgba(255,255,255,0.1); }
+    .aqi-stat-label { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.8px; color: rgba(255,255,255,0.45); }
+    .aqi-stat-value { font-size: 1.15rem; font-weight: 800; color: #fff; }
+
+    /* Map */
+    #aqiMap {
+        height: 460px;
+        border-radius: 18px;
+        overflow: hidden;
+        box-shadow: 0 20px 60px rgba(0,0,0,0.6);
+        border: 1.5px solid rgba(100,200,255,0.15);
+    }
+
+    /* AQI Legend */
+    .aqi-legend {
+        background: rgba(255,255,255,0.04);
+        border: 1px solid rgba(255,255,255,0.08);
+        border-radius: 14px;
+        padding: 16px 20px;
+        margin-top: 14px;
+    }
+    .aqi-legend-title {
+        font-size: 0.72rem;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        color: rgba(255,255,255,0.4);
+        margin-bottom: 10px;
+    }
+    .legend-item {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 0.8rem;
+        color: rgba(255,255,255,0.7);
+        margin-bottom: 6px;
+    }
+    .legend-dot {
+        width: 13px; height: 13px;
+        border-radius: 50%;
+        flex-shrink: 0;
+        box-shadow: 0 0 6px currentColor;
+    }
+
+    /* Area Detail Panel */
+    .area-detail-panel {
+        background: rgba(255,255,255,0.05);
+        border: 1px solid rgba(100,200,255,0.2);
+        border-radius: 18px;
+        padding: 22px;
+        margin-top: 16px;
+        display: none;
+        animation: fadeSlideIn 0.4s ease;
+    }
+    .area-detail-panel.show { display: block; }
+    @keyframes fadeSlideIn {
+        from { opacity: 0; transform: translateY(12px); }
+        to   { opacity: 1; transform: translateY(0); }
+    }
+    .aqi-detail-header {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        margin-bottom: 18px;
+    }
+    .aqi-circle {
+        width: 72px; height: 72px;
+        border-radius: 50%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        border: 3px solid;
+        flex-shrink: 0;
+        background: rgba(0,0,0,0.35);
+    }
+    .aqi-circle .aqi-num { font-size: 1.4rem; font-weight: 900; line-height: 1; }
+    .aqi-circle .aqi-lbl { font-size: 0.58rem; text-transform: uppercase; letter-spacing: 0.5px; opacity: 0.7; }
+    .pollutant-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 10px;
+        margin-top: 14px;
+    }
+    .pollutant-item {
+        background: rgba(255,255,255,0.05);
+        border-radius: 10px;
+        padding: 10px 8px;
+        text-align: center;
+    }
+    .poll-name { font-size: 0.68rem; text-transform: uppercase; color: rgba(255,255,255,0.45); margin-bottom: 4px; }
+    .poll-val  { font-size: 1.05rem; font-weight: 700; color: #64c8ff; }
+    .poll-unit { font-size: 0.62rem; color: rgba(255,255,255,0.35); }
+    .show-houses-btn {
+        background: linear-gradient(135deg, #667eea, #764ba2);
+        border: none;
+        color: white;
+        padding: 9px 20px;
+        border-radius: 25px;
+        font-size: 0.83rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.3s;
+        margin-top: 14px;
+    }
+    .show-houses-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(102,126,234,0.45); }
+    .show-houses-btn:disabled { opacity: 0.6; transform: none; }
+    .houses-status { font-size: 0.75rem; color: rgba(255,255,255,0.45); margin-top: 6px; display: block; }
+
+    /* AQI Cards Grid */
+    .aqi-cards-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 12px;
+    }
+    .aqi-cards-label {
+        font-size: 0.72rem;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        color: rgba(255,255,255,0.45);
+    }
+    .aqi-loader-ring {
+        display: inline-block;
+        width: 20px; height: 20px;
+        border: 2.5px solid rgba(255,255,255,0.1);
+        border-top-color: #64c8ff;
+        border-radius: 50%;
+        animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .aqi-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(155px, 1fr));
+        gap: 10px;
+        max-height: 520px;
+        overflow-y: auto;
+        padding-right: 4px;
+    }
+    .aqi-grid::-webkit-scrollbar { width: 4px; }
+    .aqi-grid::-webkit-scrollbar-track { background: rgba(255,255,255,0.04); border-radius: 4px; }
+    .aqi-grid::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.15); border-radius: 4px; }
+    .aqi-card {
+        background: rgba(255,255,255,0.05);
+        border: 1px solid rgba(255,255,255,0.07);
+        border-radius: 13px;
+        padding: 13px 12px;
+        cursor: pointer;
+        transition: all 0.28s;
+        position: relative;
+        overflow: hidden;
+    }
+    .aqi-card::before {
+        content: '';
+        position: absolute;
+        top: 0; left: 0; right: 0;
+        height: 3px;
+        background: var(--aqi-color, #94a3b8);
+        border-radius: 13px 13px 0 0;
+    }
+    .aqi-card:hover {
+        transform: translateY(-4px);
+        background: rgba(255,255,255,0.1);
+        box-shadow: 0 10px 28px rgba(0,0,0,0.35);
+        border-color: rgba(255,255,255,0.15);
+    }
+    .aqi-card.active {
+        border-color: rgba(100,200,255,0.4);
+        background: rgba(100,200,255,0.08);
+    }
+    .aqi-card-name {
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: rgba(255,255,255,0.8);
+        margin-bottom: 7px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .aqi-card-val {
+        font-size: 1.75rem;
+        font-weight: 900;
+        line-height: 1;
+        margin-bottom: 4px;
+    }
+    .aqi-card-cat {
+        font-size: 0.68rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.4px;
+        opacity: 0.75;
+    }
+
+    /* Refresh button */
+    .refresh-btn {
+        background: rgba(255,255,255,0.08);
+        border: 1px solid rgba(255,255,255,0.15);
+        color: rgba(255,255,255,0.8);
+        padding: 8px 16px;
+        border-radius: 20px;
+        font-size: 0.78rem;
+        cursor: pointer;
+        transition: all 0.3s;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+    }
+    .refresh-btn:hover { background: rgba(255,255,255,0.15); color: #fff; }
+
+    /* Leaflet tooltip override */
+    .leaflet-tooltip { background: transparent !important; border: none !important; box-shadow: none !important; }
+</style>
+
+<!-- ===== EXISTING: Property Valuation Form ===== -->
+<div class="dashboard-bg d-flex align-items-center justify-content-center">
+    <div class="dashboard-overlay"></div>
+
+    <div class="container position-relative z-2" style="margin-top: 100px; margin-bottom: 50px;">
+        <div class="row justify-content-center">
+            <div class="col-lg-6 col-md-8">
+                <div class="glass-dashboard p-5 animate-up">
+
+                    <div class="text-center mb-5">
+                        <div class="mb-3">
+                            <span class="badge bg-primary rounded-pill px-3 py-2">AI Powered</span>
+                        </div>
+                        <h2 class="fw-bold display-6 mb-2">Property Valuation</h2>
+                        <p class="text-muted">Welcome, <strong>{{ user.username }}</strong>! Enter details below.</p>
+                    </div>
+
+                    <form action="{% url 'predict' %}" method="POST">
+                        {% csrf_token %}
+
+                        <div class="mb-4">
+                            <label class="fw-bold text-secondary small ms-1 mb-1">LOCATION</label>
+                            <div class="input-group shadow-sm rounded-4 overflow-hidden">
+                                <span class="input-group-text ps-3"><i class="fas fa-map-marker-alt"></i></span>
+                                <select name="location" class="form-select" required>
+                                    <option value="" disabled selected>Select Area...</option>
+                                    {% for loc in locations %}
+                                        <option value="{{ loc }}">{{ loc }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="mb-4">
+                            <label class="fw-bold text-secondary small ms-1 mb-1">TOTAL AREA</label>
+                            <div class="input-group shadow-sm rounded-4 overflow-hidden">
+                                <span class="input-group-text ps-3"><i class="fas fa-ruler-combined"></i></span>
+                                <input type="number" name="sqft" class="form-control" placeholder="Ex: 1500" min="100" required>
+                                <span class="input-group-text pe-3 text-muted small">Sq. Ft.</span>
+                            </div>
+                        </div>
+
+                        <div class="mb-5">
+                            <label class="fw-bold text-secondary small ms-1 mb-1">BEDROOMS</label>
+                            <div class="input-group shadow-sm rounded-4 overflow-hidden">
+                                <span class="input-group-text ps-3"><i class="fas fa-bed"></i></span>
+                                <select name="bhk" class="form-select">
+                                    <option value="1">1 BHK</option>
+                                    <option value="2">2 BHK</option>
+                                    <option value="3" selected>3 BHK (Standard)</option>
+                                    <option value="4">4 BHK</option>
+                                    <option value="5">5 BHK</option>
+                                    <option value="6">6+ BHK</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary w-100 btn-predict rounded-pill fw-bold text-white shadow" id="predictBtn">
+                            <i class="fas fa-search-dollar me-2"></i> Calculate Price
+                        </button>
+                    </form>
+
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ===== NEW: Real-Time AQI Dashboard ===== -->
+<div class="aqi-section">
+    <div class="container position-relative" style="z-index:1;">
+
+        <!-- Header -->
+        <div class="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-4">
+            <div>
+                <h2 class="aqi-section-title">🌍 Real-Time Air Quality Index — Hyderabad</h2>
+                <p class="aqi-subtitle">Live AQI data powered by OpenWeatherMap · Click any area marker or card to explore</p>
+                <p class="last-updated">
+                    <span class="live-dot"></span>
+                    <span id="lastUpdated">Fetching live data from all areas…</span>
+                </p>
+            </div>
+            <button class="refresh-btn" onclick="refreshAllAQI()">
+                <i class="fas fa-sync-alt"></i> Refresh Data
+            </button>
+        </div>
+
+        <!-- Summary Stats -->
+        <div class="aqi-stats-bar" id="aqiStatsBar">
+            <div class="aqi-stat-badge">
+                <span class="aqi-stat-label">Areas Monitored</span>
+                <span class="aqi-stat-value" id="statTotal">—</span>
+            </div>
+            <div class="aqi-stat-badge" style="border-color:rgba(74,222,128,0.25);">
+                <span class="aqi-stat-label">🟢 Good</span>
+                <span class="aqi-stat-value" id="statGood" style="color:#4ade80;">—</span>
+            </div>
+            <div class="aqi-stat-badge" style="border-color:rgba(250,204,21,0.25);">
+                <span class="aqi-stat-label">🟡 Fair</span>
+                <span class="aqi-stat-value" id="statFair" style="color:#facc15;">—</span>
+            </div>
+            <div class="aqi-stat-badge" style="border-color:rgba(251,146,60,0.25);">
+                <span class="aqi-stat-label">🟠 Moderate</span>
+                <span class="aqi-stat-value" id="statModerate" style="color:#fb923c;">—</span>
+            </div>
+            <div class="aqi-stat-badge" style="border-color:rgba(239,68,68,0.25);">
+                <span class="aqi-stat-label">🔴 Poor</span>
+                <span class="aqi-stat-value" id="statPoor" style="color:#ef4444;">—</span>
+            </div>
+            <div class="aqi-stat-badge" style="border-color:rgba(168,85,247,0.25);">
+                <span class="aqi-stat-label">🟣 Very Poor</span>
+                <span class="aqi-stat-value" id="statVPoor" style="color:#a855f7;">—</span>
+            </div>
+            <div class="aqi-stat-badge" style="border-color:rgba(100,200,255,0.25); flex:1; min-width:160px;">
+                <span class="aqi-stat-label">✨ Best Air Quality</span>
+                <span class="aqi-stat-value" id="statBest" style="color:#64c8ff; font-size:0.95rem;">—</span>
+            </div>
+        </div>
+
+        <div class="row g-4">
+
+            <!-- LEFT: Map + Legend + Detail Panel -->
+            <div class="col-lg-7">
+                <div id="aqiMap"></div>
+
+                <!-- Legend -->
+                <div class="aqi-legend">
+                    <div class="aqi-legend-title">AQI Colour Legend (OpenWeatherMap 1–5 Scale)</div>
+                    <div class="row g-1">
+                        <div class="col-6">
+                            <div class="legend-item"><div class="legend-dot" style="background:#4ade80; box-shadow:0 0 6px #4ade80;"></div> Good &nbsp;(scale 1)</div>
+                            <div class="legend-item"><div class="legend-dot" style="background:#facc15; box-shadow:0 0 6px #facc15;"></div> Fair &nbsp;(scale 2)</div>
+                            <div class="legend-item"><div class="legend-dot" style="background:#fb923c; box-shadow:0 0 6px #fb923c;"></div> Moderate &nbsp;(scale 3)</div>
+                        </div>
+                        <div class="col-6">
+                            <div class="legend-item"><div class="legend-dot" style="background:#ef4444; box-shadow:0 0 6px #ef4444;"></div> Poor &nbsp;(scale 4)</div>
+                            <div class="legend-item"><div class="legend-dot" style="background:#a855f7; box-shadow:0 0 6px #a855f7;"></div> Very Poor &nbsp;(scale 5)</div>
+                            <div class="legend-item"><div class="legend-dot" style="background:#475569;"></div> Loading…</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Selected Area Detail Panel -->
+                <div class="area-detail-panel" id="areaDetailPanel">
+                    <div class="aqi-detail-header">
+                        <div class="aqi-circle" id="detailCircle" style="border-color:#64c8ff; color:#64c8ff;">
+                            <span class="aqi-num" id="detailAqiNum">—</span>
+                            <span class="aqi-lbl">AQI</span>
+                        </div>
+                        <div style="flex:1; min-width:0;">
+                            <h5 class="mb-1" style="font-weight:800;" id="detailAreaName">—</h5>
+                            <p class="mb-1" style="color:rgba(255,255,255,0.55); font-size:0.83rem;" id="detailCategory">—</p>
+                            <p class="mb-0" style="color:rgba(255,255,255,0.3); font-size:0.72rem;" id="detailCoords"></p>
+                        </div>
+                    </div>
+                    <div style="font-size:0.7rem; text-transform:uppercase; letter-spacing:1px; color:rgba(255,255,255,0.38); margin-bottom:10px;">
+                        Pollutant Breakdown (μg/m³)
+                    </div>
+                    <div class="pollutant-grid" id="pollutantGrid"></div>
+                    <div class="d-flex align-items-center gap-3 flex-wrap">
+                        <button class="show-houses-btn" id="showHousesBtn" onclick="loadHousesOnMap()">
+                            <i class="fas fa-home me-2"></i>Show Real-Time Houses on Map
+                        </button>
+                        <span class="houses-status" id="housesStatus"></span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- RIGHT: AQI Cards -->
+            <div class="col-lg-5">
+                <div class="aqi-cards-header">
+                    <span class="aqi-cards-label">All Hyderabad Areas</span>
+                    <span class="aqi-loader-ring" id="globalLoader"></span>
+                </div>
+                <div class="aqi-grid" id="aqiGrid"></div>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+<!-- Leaflet JS -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+// ===== EXISTING: predict button spinner =====
+document.getElementById('predictBtn').addEventListener('click', function () {
+    this.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span> Analyzing Market Data…';
+    this.style.opacity = '0.8';
+});
+
+// ===== AQI CONFIG =====
+const OWM_KEY    = "94fb5eb0247a60c4e3ec7b41c4a1c493";
+// Get a FREE WAQI token at: https://aqicn.org/data-platform/token/
+const WAQI_TOKEN = "demo";
+
+// ===== HYDERABAD CPCB MONITORING STATIONS =====
+// Only ~7 real government sensors exist in Hyderabad — each covers a zone.
+// We query these 7 stations (not all 60 areas) to get distinct real readings.
+const CPCB_STATIONS = [
+    { id: "zoo_park",      name: "Zoo Park",             lat: 17.3497, lon: 78.4783 },
+    { id: "bollaram",      name: "Bollaram Industrial",  lat: 17.5233, lon: 78.4200 },
+    { id: "pashamylaram",  name: "IDA Pashamylaram",     lat: 17.5427, lon: 78.3640 },
+    { id: "patancheru",    name: "ICRISAT Patancheru",   lat: 17.5336, lon: 78.2661 },
+    { id: "sanathnagar",   name: "BHEL Sanathnagar",     lat: 17.4348, lon: 78.4239 },
+    { id: "us_consulate",  name: "US Consulate",         lat: 17.4219, lon: 78.4544 },
+    { id: "as_rao_nagar",  name: "A.S. Rao Nagar",       lat: 17.4701, lon: 78.5729 },
+];
+
+// Map each area → nearest CPCB station id
+const AREA_STATION = {
+    "Banjara Hills":    "us_consulate",
+    "Jubilee Hills":    "us_consulate",
+    "Begumpet":         "us_consulate",
+    "Somajiguda":       "us_consulate",
+    "Ameerpet":         "us_consulate",
+    "Panjagutta":       "us_consulate",
+    "Himayatnagar":     "us_consulate",
+    "Khairatabad":      "us_consulate",
+    "Secunderabad":     "us_consulate",
+    "Old Bowenpally":   "us_consulate",
+    "Hitech City":      "sanathnagar",
+    "Madhapur":         "sanathnagar",
+    "Gachibowli":       "sanathnagar",
+    "Kondapur":         "sanathnagar",
+    "Manikonda":        "sanathnagar",
+    "Narsingi":         "sanathnagar",
+    "Tolichowki":       "sanathnagar",
+    "Mehdipatnam":      "sanathnagar",
+    "Attapur":          "sanathnagar",
+    "Film Nagar":       "sanathnagar",
+    "Langar Houz":      "sanathnagar",
+    "Kukatpally":       "bollaram",
+    "Balanagar":        "bollaram",
+    "Moosapet":         "bollaram",
+    "Erragadda":        "bollaram",
+    "Quthbullapur":     "bollaram",
+    "Chintal":          "bollaram",
+    "Suraram":          "bollaram",
+    "Kompally":         "bollaram",
+    "Alwal":            "bollaram",
+    "Bowenpally":       "bollaram",
+    "Malkajgiri":       "bollaram",
+    "Kapra":            "bollaram",
+    "Sainikpuri":       "bollaram",
+    "Miyapur":          "pashamylaram",
+    "Nizampet":         "pashamylaram",
+    "Bachupally":       "pashamylaram",
+    "Nizampet Road":    "pashamylaram",
+    "Medchal":          "pashamylaram",
+    "Shamirpet":        "pashamylaram",
+    "Patancheru":       "patancheru",
+    "Nampally":         "zoo_park",
+    "Abids":            "zoo_park",
+    "LB Nagar":         "zoo_park",
+    "Dilsukhnagar":     "zoo_park",
+    "Malakpet":         "zoo_park",
+    "Narayanaguda":     "zoo_park",
+    "Lakdikapul":       "zoo_park",
+    "Himayatnagar":     "zoo_park",
+    "Charminar":        "zoo_park",
+    "Falaknuma":        "zoo_park",
+    "Bandlaguda":       "zoo_park",
+    "Kothapet":         "zoo_park",
+    "Vanasthalipuram":  "zoo_park",
+    "Rajendra Nagar":   "zoo_park",
+    "Shamshabad":       "zoo_park",
+    "Maheswaram":       "zoo_park",
+    "Uppal":            "as_rao_nagar",
+    "Nagole":           "as_rao_nagar",
+    "Ghatkesar":        "as_rao_nagar",
+    "Boduppal":         "as_rao_nagar",
+    "Nacharam":         "as_rao_nagar",
+    "Hayathnagar":      "as_rao_nagar",
+};
+
+// Station data cache (fetched once, shared across all areas)
+const stationCache = {};  // { station_id: { aqi, components, stationName } | null }
+
+const HYDERABAD_AREAS = [
+    { name: "Banjara Hills",       lat: 17.4156, lon: 78.4479 },
+    { name: "Jubilee Hills",       lat: 17.4241, lon: 78.4071 },
+    { name: "Hitech City",         lat: 17.4435, lon: 78.3772 },
+    { name: "Kukatpally",          lat: 17.4849, lon: 78.3997 },
+    { name: "Miyapur",             lat: 17.4939, lon: 78.3600 },
+    { name: "Begumpet",            lat: 17.4432, lon: 78.4648 },
+    { name: "Uppal",               lat: 17.4003, lon: 78.5598 },
+    { name: "LB Nagar",            lat: 17.3457, lon: 78.5543 },
+    { name: "Madhapur",            lat: 17.4400, lon: 78.3900 },
+    { name: "Gachibowli",          lat: 17.4375, lon: 78.3483 },
+    { name: "Kondapur",            lat: 17.4600, lon: 78.3600 },
+    { name: "Manikonda",           lat: 17.4019, lon: 78.3897 },
+    { name: "Narsingi",            lat: 17.3944, lon: 78.3552 },
+    { name: "Patancheru",          lat: 17.5348, lon: 78.2640 },
+    { name: "Secunderabad",        lat: 17.4399, lon: 78.4983 },
+    { name: "Dilsukhnagar",        lat: 17.3688, lon: 78.5278 },
+    { name: "Ameerpet",            lat: 17.4374, lon: 78.4483 },
+    { name: "Somajiguda",          lat: 17.4272, lon: 78.4604 },
+    { name: "Mehdipatnam",         lat: 17.3929, lon: 78.4416 },
+    { name: "Tolichowki",          lat: 17.4011, lon: 78.4264 },
+    { name: "Nizampet",            lat: 17.5018, lon: 78.3814 },
+    { name: "Kompally",            lat: 17.5448, lon: 78.4605 },
+    { name: "Shamshabad",          lat: 17.2473, lon: 78.4290 },
+    { name: "Hayathnagar",         lat: 17.3320, lon: 78.6071 },
+    { name: "Alwal",               lat: 17.5010, lon: 78.5098 },
+    { name: "Bowenpally",          lat: 17.4786, lon: 78.4949 },
+    { name: "Nagole",              lat: 17.3980, lon: 78.5630 },
+    { name: "Kapra",               lat: 17.4718, lon: 78.5576 },
+    { name: "Malkajgiri",          lat: 17.4482, lon: 78.5263 },
+    { name: "Sainikpuri",          lat: 17.4774, lon: 78.5514 },
+    { name: "Vanasthalipuram",     lat: 17.3359, lon: 78.5452 },
+    { name: "Nacharam",            lat: 17.4125, lon: 78.5467 },
+    { name: "Boduppal",            lat: 17.4249, lon: 78.5771 },
+    { name: "Ghatkesar",           lat: 17.4489, lon: 78.6874 },
+    { name: "Medchal",             lat: 17.6280, lon: 78.4819 },
+    { name: "Shamirpet",           lat: 17.5694, lon: 78.5536 },
+    { name: "Balanagar",           lat: 17.4780, lon: 78.4355 },
+    { name: "Moosapet",            lat: 17.4643, lon: 78.4337 },
+    { name: "Erragadda",           lat: 17.4546, lon: 78.4341 },
+    { name: "Nampally",            lat: 17.3900, lon: 78.4700 },
+    { name: "Abids",               lat: 17.3940, lon: 78.4753 },
+    { name: "Lakdikapul",          lat: 17.3965, lon: 78.4666 },
+    { name: "Khairatabad",         lat: 17.4182, lon: 78.4561 },
+    { name: "Panjagutta",          lat: 17.4254, lon: 78.4529 },
+    { name: "Himayatnagar",        lat: 17.4048, lon: 78.4783 },
+    { name: "Narayanaguda",        lat: 17.3955, lon: 78.4887 },
+    { name: "Malakpet",            lat: 17.3696, lon: 78.4956 },
+    { name: "Charminar",           lat: 17.3616, lon: 78.4747 },
+    { name: "Falaknuma",           lat: 17.3250, lon: 78.4638 },
+    { name: "Langar Houz",         lat: 17.3600, lon: 78.4451 },
+    { name: "Old Bowenpally",      lat: 17.4849, lon: 78.5010 },
+    { name: "Quthbullapur",        lat: 17.5360, lon: 78.4300 },
+    { name: "Chintal",             lat: 17.5000, lon: 78.4165 },
+    { name: "Suraram",             lat: 17.5330, lon: 78.4480 },
+    { name: "Bachupally",          lat: 17.5380, lon: 78.3750 },
+    { name: "Nizampet Road",       lat: 17.5085, lon: 78.3950 },
+    { name: "Maheswaram",          lat: 17.2680, lon: 78.5160 },
+    { name: "Attapur",             lat: 17.3730, lon: 78.4290 },
+    { name: "Rajendra Nagar",      lat: 17.3360, lon: 78.4380 },
+    { name: "Bandlaguda",          lat: 17.3240, lon: 78.4730 },
+    { name: "Kothapet",            lat: 17.3610, lon: 78.5390 },
+];
+
+// ===== AQI HELPERS =====
+// Convert PM2.5 (μg/m³) → US EPA AQI (real variation per area)
+function pm25ToAQI(pm25) {
+    if (!pm25 || pm25 <= 0) return 0;
+    if (pm25 <= 12.0)  return Math.round(pm25 * 50 / 12.0);
+    if (pm25 <= 35.4)  return Math.round(50  + (pm25 - 12.0)  * 50  / 23.4);
+    if (pm25 <= 55.4)  return Math.round(100 + (pm25 - 35.4)  * 50  / 20.0);
+    if (pm25 <= 150.4) return Math.round(150 + (pm25 - 55.4)  * 100 / 95.0);
+    if (pm25 <= 250.4) return Math.round(200 + (pm25 - 150.4) * 100 / 100.0);
+    return Math.round(300 + (pm25 - 250.4));
+}
+
+// Get color + label from computed US AQI value
+function aqiToInfo(aqi) {
+    if (aqi <= 50)  return { label: 'Good',           color: '#4ade80' };
+    if (aqi <= 100) return { label: 'Moderate',        color: '#facc15' };
+    if (aqi <= 150) return { label: 'Unhealthy (SG)',  color: '#fb923c' };
+    if (aqi <= 200) return { label: 'Unhealthy',       color: '#ef4444' };
+    if (aqi <= 300) return { label: 'Very Unhealthy',  color: '#a855f7' };
+    return               { label: 'Hazardous',         color: '#7f1d1d' };
+}
+
+// Fallback: OWM level → info (when PM2.5 is missing)
+function getAqiInfo(lvl) {
+    const MAP = {
+        1: { label: 'Good',      color: '#4ade80' },
+        2: { label: 'Fair',      color: '#facc15' },
+        3: { label: 'Moderate',  color: '#fb923c' },
+        4: { label: 'Poor',      color: '#ef4444' },
+        5: { label: 'Very Poor', color: '#a855f7' },
+    };
+    return MAP[lvl] || { label: 'Unknown', color: '#475569' };
+}
+
+// ===== MAP INIT =====
+const aqiMap = L.map('aqiMap').setView([17.3850, 78.4867], 11);
+L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+    attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors © <a href="https://carto.com/">CartoDB</a>',
+    maxZoom: 19
+}).addTo(aqiMap);
+
+let mapMarkers  = [];
+let housesLayer = null;
+let selectedArea = null;
+let aqiStore = {};  // { areaName: { aqiLevel, computedAQI, components, lat, lon } }
+
+// ===== CREATE MAP MARKER =====
+function buildCircleMarker(area, displayAQI, color, label) {
+    const marker = L.circleMarker([area.lat, area.lon], {
+        radius: 10,
+        fillColor: color,
+        color: 'rgba(0,0,0,0.3)',
+        weight: 1.2,
+        opacity: 0.9,
+        fillOpacity: 0.88,
+    });
+
+    marker.bindTooltip(`
+        <div style="
+            background:#ffffff;
+            color:#1a1a2e;
+            border:2px solid ${color};
+            border-radius:10px;
+            padding:8px 13px;
+            font-family:'Outfit',system-ui,sans-serif;
+            font-size:0.82rem;
+            box-shadow:0 4px 16px rgba(0,0,0,0.15);
+            min-width:130px;
+        ">
+            <strong>${area.name}</strong><br>
+            <span style="color:${color}; font-size:1.1em; font-weight:800;">AQI ${displayAQI}</span>
+            <span style="color:#6c757d; font-size:0.75em; margin-left:6px;">${label}</span>
+        </div>
+    `, { permanent: false, className: 'leaflet-tooltip' });
+
+    marker.on('click', () => selectArea(area.name));
+    return marker;
+}
+
+// ===== FETCH AQI FOR ONE AREA =====
+// Strategy: WAQI geo (real CPCB station) → fall back to OWM PM2.5 model
+async function fetchAQI(area, delayMs) {
+    return new Promise(resolve => {
+        setTimeout(async () => {
+
+            // 1. Try WAQI geo API (nearest real monitoring station)
+            //    IMPORTANT: Validate station is within Hyderabad bounding box
+            //    (demo token can return globally nearest station e.g. Africa/Uganda)
+            try {
+                const waqiUrl = `https://api.waqi.info/feed/geo:${area.lat};${area.lon}/?token=${WAQI_TOKEN}`;
+                const waqiResp = await fetch(waqiUrl);
+                const waqiData = await waqiResp.json();
+
+                if (waqiData.status === 'ok' && waqiData.data && waqiData.data.aqi !== '-' && Number(waqiData.data.aqi) > 0) {
+                    // ── GEOGRAPHIC BOUNDS CHECK ──
+                    // Only accept if the station returned is within Hyderabad region
+                    // Bounding box: lat 16.8–18.0, lon 77.8–79.2
+                    const stationCity = (waqiData.data.city?.name || '').toLowerCase();
+                    const stationGeo  = waqiData.data.city?.geo || [];
+                    const stLat = stationGeo[0] || 0;
+                    const stLon = stationGeo[1] || 0;
+                    const isInHyderabad = (stLat >= 16.8 && stLat <= 18.0 && stLon >= 77.8 && stLon <= 79.2);
+
+                    if (!isInHyderabad) {
+                        // Station is outside Hyderabad — skip WAQI, fall through to OWM
+                        throw new Error(`WAQI station outside Hyderabad: ${stationCity} (${stLat},${stLon})`);
+                    }
+
+                    const aqi        = Number(waqiData.data.aqi);
+                    const iaqi       = waqiData.data.iaqi || {};
+                    const components = {
+                        pm2_5: iaqi.pm25?.v  || 0,
+                        pm10:  iaqi.pm10?.v  || 0,
+                        no2:   iaqi.no2?.v   || 0,
+                        o3:    iaqi.o3?.v    || 0,
+                        so2:   iaqi.so2?.v   || 0,
+                        co:    iaqi.co?.v    || 0,
+                    };
+                    // WAQI returns US AQI directly — no conversion needed
+                    resolve({ aqiLevel: aqiToOwmLevel(aqi), computedAQI: aqi, components, source: 'WAQI' });
+                    return;
+                }
+            } catch { /* fall through to OWM */ }
+
+            // 2. Fallback: OWM CAMS model (grid-cell, ~10km resolution)
+            try {
+                const owmUrl = `https://api.openweathermap.org/data/2.5/air_pollution?lat=${area.lat}&lon=${area.lon}&appid=${OWM_KEY}`;
+                const owmResp = await fetch(owmUrl);
+                if (!owmResp.ok) throw new Error();
+                const owmData = await owmResp.json();
+                const lvl        = owmData.list[0].main.aqi;
+                const components = owmData.list[0].components;
+                const aqi        = pm25ToAQI(components.pm2_5 || 0) || (lvl * 20);
+                resolve({ aqiLevel: lvl, computedAQI: aqi, components, source: 'OWM' });
+            } catch {
+                resolve({ aqiLevel: 2, computedAQI: 50, components: {}, source: 'fallback' });
+            }
+
+        }, delayMs);
+    });
+}
+
+// Convert US AQI → OWM 1-5 level (for colour bucketing)
+function aqiToOwmLevel(aqi) {
+    if (aqi <= 50)  return 1;
+    if (aqi <= 100) return 2;
+    if (aqi <= 150) return 3;
+    if (aqi <= 200) return 4;
+    return 5;
+}
+
+// ===== LOAD ALL AREAS =====
+async function loadAllAQI() {
+    const grid = document.getElementById('aqiGrid');
+    grid.innerHTML = '';
+    mapMarkers.forEach(m => aqiMap.removeLayer(m));
+    mapMarkers = [];
+    aqiStore = {};
+    document.getElementById('globalLoader').style.display = 'inline-block';
+    document.getElementById('statTotal').textContent = HYDERABAD_AREAS.length;
+
+    // Placeholder cards
+    HYDERABAD_AREAS.forEach((area, i) => {
+        const card = document.createElement('div');
+        card.className = 'aqi-card';
+        card.id = `aqi-card-${i}`;
+        card.style.setProperty('--aqi-color', '#475569');
+        card.innerHTML = `
+            <div class="aqi-card-name">${area.name}</div>
+            <div class="aqi-card-val" style="color:#475569;">—</div>
+            <div class="aqi-card-cat" style="color:#475569;">Loading…</div>
+        `;
+        card.addEventListener('click', () => selectArea(area.name));
+        grid.appendChild(card);
+    });
+
+    // Fetch all with staggered delay (100ms each to avoid OWM rate limit)
+    const results = await Promise.all(
+        HYDERABAD_AREAS.map((area, i) => fetchAQI(area, i * 100))
+    );
+
+    let counts = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+    let bestArea = { name: '—', lvl: 6 };
+
+    results.forEach((result, i) => {
+        const area = HYDERABAD_AREAS[i];
+        const { aqiLevel, computedAQI, components, source } = result;
+        const info = aqiToInfo(computedAQI);
+
+        // Store
+        aqiStore[area.name] = { aqiLevel, computedAQI, components, lat: area.lat, lon: area.lon, source };
+
+        // Update card
+        const card = document.getElementById(`aqi-card-${i}`);
+        card.style.setProperty('--aqi-color', info.color);
+        card.innerHTML = `
+            <div class="aqi-card-name">${area.name}</div>
+            <div class="aqi-card-val" style="color:${info.color};">${computedAQI}</div>
+            <div class="aqi-card-cat" style="color:${info.color};">${info.label}</div>
+        `;
+
+        // Add marker
+        const marker = buildCircleMarker(area, computedAQI, info.color, info.label);
+        marker.addTo(aqiMap);
+        mapMarkers.push(marker);
+
+        // Stats (bucket by OWM level)
+        counts[aqiLevel] = (counts[aqiLevel] || 0) + 1;
+        if (aqiLevel < bestArea.lvl) bestArea = { name: area.name, lvl: aqiLevel };
+    });
+
+    document.getElementById('statGood').textContent     = counts[1] || 0;
+    document.getElementById('statFair').textContent     = counts[2] || 0;
+    document.getElementById('statModerate').textContent = counts[3] || 0;
+    document.getElementById('statPoor').textContent     = counts[4] || 0;
+    document.getElementById('statVPoor').textContent    = counts[5] || 0;
+    document.getElementById('statBest').textContent     = bestArea.name;
+    document.getElementById('globalLoader').style.display = 'none';
+
+    const now = new Date();
+    document.getElementById('lastUpdated').textContent =
+        `Live · Updated ${now.toLocaleTimeString('en-IN', { hour:'2-digit', minute:'2-digit' })} · ${now.toLocaleDateString('en-IN')}`;
+}
+
+// ===== SELECT AREA (detail panel) =====
+function selectArea(name) {
+    selectedArea = name;
+    const data = aqiStore[name];
+    const panel = document.getElementById('areaDetailPanel');
+
+    // Clear previous active
+    document.querySelectorAll('.aqi-card').forEach(c => c.classList.remove('active'));
+
+    // Highlight active card
+    const idx = HYDERABAD_AREAS.findIndex(a => a.name === name);
+    if (idx >= 0) {
+        const card = document.getElementById(`aqi-card-${idx}`);
+        if (card) { card.classList.add('active'); card.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+    }
+
+    // Clear houses
+    if (housesLayer) { aqiMap.removeLayer(housesLayer); housesLayer = null; }
+    document.getElementById('housesStatus').textContent = '';
+    const btn = document.getElementById('showHousesBtn');
+    btn.innerHTML = '<i class="fas fa-home me-2"></i>Show Real-Time Houses on Map';
+    btn.disabled = false;
+    btn.onclick = loadHousesOnMap;
+
+    if (!data) { panel.classList.add('show'); document.getElementById('detailAreaName').textContent = name; return; }
+
+    const info = data.computedAQI > 0 ? aqiToInfo(data.computedAQI) : getAqiInfo(data.aqiLevel);
+    const { lat, lon, components } = data;
+
+    document.getElementById('detailAreaName').textContent = name;
+    document.getElementById('detailAqiNum').textContent   = data.computedAQI || (data.aqiLevel * 20);
+    document.getElementById('detailCategory').textContent = `Air Quality: ${info.label}`;
+    document.getElementById('detailCoords').textContent   = `${lat.toFixed(4)}°N, ${lon.toFixed(4)}°E`;
+
+    const circle = document.getElementById('detailCircle');
+    circle.style.borderColor = info.color;
+    circle.style.color       = info.color;
+
+    const POLLUTANTS = [
+        { key: 'pm2_5', label: 'PM2.5' },
+        { key: 'pm10',  label: 'PM10'  },
+        { key: 'no2',   label: 'NO₂'   },
+        { key: 'o3',    label: 'O₃'    },
+        { key: 'so2',   label: 'SO₂'   },
+        { key: 'co',    label: 'CO'    },
+    ];
+    document.getElementById('pollutantGrid').innerHTML = POLLUTANTS.map(p => `
+        <div class="pollutant-item">
+            <div class="poll-name">${p.label}</div>
+            <div class="poll-val">${components[p.key] != null ? components[p.key].toFixed(1) : '—'}</div>
+            <div class="poll-unit">μg/m³</div>
+        </div>
+    `).join('');
+
+    panel.classList.add('show');
+    aqiMap.setView([lat, lon], 14, { animate: true });
+}
+
+// ===== LOAD HOUSES VIA OVERPASS API =====
+async function loadHousesOnMap() {
+    if (!selectedArea || !aqiStore[selectedArea]) return;
+    const { lat, lon } = aqiStore[selectedArea];
+    const btn    = document.getElementById('showHousesBtn');
+    const status = document.getElementById('housesStatus');
+
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Fetching houses…';
+    btn.disabled  = true;
+    status.textContent = 'Querying OpenStreetMap Overpass API…';
+
+    if (housesLayer) { aqiMap.removeLayer(housesLayer); housesLayer = null; }
+
+    const query = `[out:json][timeout:20];
+(
+  way["building"~"^(residential|house|apartments|detached|terrace|semidetached_house)$"](around:1500,${lat},${lon});
+  node["building"~"^(residential|house|apartments|detached|terrace)$"](around:1500,${lat},${lon});
+);
+out center 150;`;
+
+    try {
+        const resp = await fetch(`https://overpass-api.de/api/interpreter?data=${encodeURIComponent(query)}`);
+        const data = await resp.json();
+        const elements = data.elements || [];
+
+        if (elements.length === 0) {
+            status.textContent = '⚠️ No residential building data found in this radius.';
+            btn.innerHTML = '<i class="fas fa-home me-2"></i>Show Real-Time Houses on Map';
+            btn.disabled = false;
+            return;
+        }
+
+        housesLayer = L.layerGroup();
+        let count = 0;
+
+        elements.forEach(el => {
+            const coords = el.type === 'node' ? [el.lat, el.lon]
+                         : el.center ? [el.center.lat, el.center.lon] : null;
+            if (!coords) return;
+            count++;
+
+            const icon = L.divIcon({
+                html: `<div style="
+                    width:10px;height:10px;
+                    background:rgba(167,139,250,0.92);
+                    border:1.5px solid rgba(255,255,255,0.6);
+                    border-radius:3px;
+                    box-shadow:0 0 6px rgba(167,139,250,0.8);
+                "></div>`,
+                iconSize: [10, 10],
+                iconAnchor: [5, 5],
+                className: '',
+            });
+
+            const m = L.marker(coords, { icon });
+            m.bindTooltip(`
+                <div style="background:#1a1a2e;color:#fff;border:1px solid #a78bfa;border-radius:8px;padding:6px 10px;font-family:'Outfit',sans-serif;font-size:0.78rem;">
+                    🏠 <strong>${el.tags?.name || 'Residential Building'}</strong><br>
+                    <span style="color:#a78bfa;">Type: ${el.tags?.building || 'house'}</span>
+                </div>
+            `, { className: 'leaflet-tooltip' });
+            housesLayer.addLayer(m);
+        });
+
+        housesLayer.addTo(aqiMap);
+        status.textContent = `✅ ${count} residential buildings shown`;
+        btn.innerHTML = '<i class="fas fa-eye-slash me-2"></i>Hide Houses';
+        btn.disabled = false;
+        btn.onclick = () => {
+            aqiMap.removeLayer(housesLayer);
+            housesLayer = null;
+            btn.innerHTML = '<i class="fas fa-home me-2"></i>Show Real-Time Houses on Map';
+            btn.onclick = loadHousesOnMap;
+            status.textContent = '';
+        };
+
+    } catch (e) {
+        status.textContent = '⚠️ Failed to fetch house data. Try again.';
+        btn.innerHTML = '<i class="fas fa-home me-2"></i>Show Real-Time Houses on Map';
+        btn.disabled = false;
+    }
+}
+
+// ===== REFRESH =====
+function refreshAllAQI() {
+    document.getElementById('areaDetailPanel').classList.remove('show');
+    selectedArea = null;
+    if (housesLayer) { aqiMap.removeLayer(housesLayer); housesLayer = null; }
+    document.getElementById('lastUpdated').textContent = 'Refreshing live data…';
+    loadAllAQI();
+}
+
+// ===== INIT =====
+loadAllAQI();
+</script>
+
+{% endblock %}

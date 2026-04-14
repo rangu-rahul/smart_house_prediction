@@ -1,0 +1,665 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block content %}
+
+<!-- Leaflet CSS for Map -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+<style>
+    :root {
+        --primary-dark: #112d4e;
+        --primary-med: #3f72af;
+        --primary-light: #dbe2ef;
+        --accent: #f9f7f7;
+        --success: #28a745;
+        --warning: #ffc107;
+        --danger: #dc3545;
+    }
+
+    .result-bg {
+        background: #f0f2f5;
+        min-height: 100vh;
+        padding-top: 100px;
+        padding-bottom: 60px;
+        font-family: 'Inter', system-ui, sans-serif;
+        opacity: 1 !important;
+        display: block !important;
+    }
+
+    /* ── PRICE HEADER ── */
+    .premium-price-card {
+        background: linear-gradient(135deg, #0f172a, #1e293b);
+        background-image: url('https://www.transparenttextures.com/patterns/carbon-fibre.png'), linear-gradient(135deg, #1e293b, #0f172a);
+        color: white;
+        border-radius: 24px;
+        padding: 50px 30px;
+        box-shadow: 0 20px 40px rgba(0,0,0,0.4);
+        position: relative;
+        overflow: hidden;
+    }
+    .price-value {
+        font-size: 5rem;
+        font-weight: 800;
+        letter-spacing: -2px;
+        background: linear-gradient(to right, #fff, #cbd5e1);
+        -webkit-background-clip: text;
+        background-clip: text;
+        -webkit-text-fill-color: transparent;
+    }
+
+    /* ── STAT CARDS ── */
+    .stat-card-modern {
+        background: white;
+        border-radius: 20px;
+        padding: 24px;
+        text-align: center;
+        box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+        transition: all 0.3s ease;
+        height: 100%;
+        border: 1px solid rgba(0,0,0,0.05);
+    }
+    .stat-card-modern:hover {
+        transform: translateY(-8px);
+        box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+    }
+    .stat-icon {
+        font-size: 2.8rem;
+        margin-bottom: 12px;
+    }
+
+    /* ── MAP & PANELS ── */
+    .glass-panel {
+        background: white;
+        border-radius: 24px;
+        padding: 25px;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.05);
+        border: 1px solid rgba(255,255,255,0.3);
+        height: 100%;
+    }
+    #map {
+        height: 450px;
+        border-radius: 18px;
+        width: 100%;
+        z-index: 1;
+    }
+
+    /* ── AQI CARD (dynamic color via context) ── */
+    .aqi-pill {
+        padding: 5px 15px;
+        border-radius: 50px;
+        font-weight: bold;
+        font-size: 0.85rem;
+        display: inline-block;
+    }
+    .aqi-score-bar {
+        height: 7px;
+        border-radius: 4px;
+        margin-top: 10px;
+        background: linear-gradient(to right, #16a34a 0%, #ca8a04 25%, #ea580c 50%, #dc2626 75%, #9333ea 100%);
+        position: relative;
+    }
+    .aqi-score-needle {
+        position: absolute;
+        top: -4px;
+        width: 14px; height: 14px;
+        border-radius: 50%;
+        border: 2.5px solid white;
+        box-shadow: 0 0 6px rgba(0,0,0,0.4);
+        transform: translateX(-50%);
+    }
+
+    /* ── LANDMARKS ── */
+    .landmark-item {
+        display: flex;
+        align-items: center;
+        background: #f8fafc;
+        padding: 12px 18px;
+        border-radius: 12px;
+        margin-bottom: 10px;
+        border-left: 4px solid var(--primary-med);
+    }
+
+    .animate-result {
+        animation: resultFadeInUp 0.8s ease forwards;
+    }
+    @keyframes resultFadeInUp {
+        from { opacity: 0; transform: translateY(30px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+</style>
+
+<div class="result-bg">
+    <div class="container">
+        
+        <!-- 1. PRICE HEADER -->
+        <div class="row justify-content-center mb-5 animate-result">
+            <div class="col-lg-11">
+            <div class="col-lg-11">
+                <div class="premium-price-card text-center shadow-lg">
+                    <!-- EMI Button -->
+                    <div class="mb-3">
+                        <a href="{% url 'emi_calculator' %}?price={{ raw_price }}&location={{ location }}&bhk={{ bhk }}&sqft={{ sqft }}"
+                           style="display:inline-flex;align-items:center;gap:8px;
+                                  background:linear-gradient(135deg,#f59e0b,#d97706);
+                                  color:#0f172a;font-weight:800;font-size:0.85rem;
+                                  padding:10px 22px;border-radius:50px;text-decoration:none;
+                                  letter-spacing:0.5px;box-shadow:0 4px 20px rgba(245,158,11,0.4);
+                                  transition:all 0.3s;border:none;"
+                           onmouseover="this.style.transform='translateY(-2px)';this.style.boxShadow='0 8px 28px rgba(245,158,11,0.6)'"
+                           onmouseout="this.style.transform='translateY(0)';this.style.boxShadow='0 4px 20px rgba(245,158,11,0.4)'">
+                            🧮 Calculate EMI & Affordability
+                        </a>
+                    </div>
+                    <p class="text-uppercase ls-2 fw-bold text-white-50 mb-1">Estimated Market Valuation</p>
+                    <h1 class="price-value">₹ {{ price }}</h1>
+                    <div class="mt-4">
+                        <span class="badge bg-warning text-dark px-3 py-2 rounded-pill fs-6 me-2">
+                            <i class="fas fa-map-marker-alt me-1"></i> {{ location }}
+                        </span>
+                        <span class="badge bg-white bg-opacity-25 px-3 py-2 rounded-pill fs-6 text-white text-uppercase fw-bold">
+                             {{ bhk }} BHK • {{ sqft }} Sq. Ft.
+                        </span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+
+        <!-- 2. CORE STATS GRID -->
+        <div class="row g-4 mb-5">
+            <!-- AQI — color driven by aqi_hex/aqi_bg/aqi_text from backend -->
+            <div class="col-md-3 col-6 animate-result" style="animation-delay: 0.1s;">
+                <div class="stat-card-modern border-bottom border-4"
+                     style="border-color: {{ aqi_hex }} !important;">
+                    <div class="stat-icon">{{ aqi_icon }}</div>
+                    <h2 class="fw-bold mb-2" style="color: {{ aqi_hex }}; font-size: 2.4rem;">{{ aqi }}</h2>
+                    <span class="aqi-pill"
+                          style="background: {{ aqi_bg }}; color: {{ aqi_text }};">
+                        {{ aqi_label }}
+                    </span>
+                    <p class="text-muted small mt-2 mb-1">Air Quality Index</p>
+                    <!-- AQI Gauge Bar: needle positioned by score / 300 * 100% -->
+                    <div class="aqi-score-bar">
+                        <div class="aqi-score-needle"
+                             style="left: {{ aqi|floatformat:0 }}%;
+                                    left: clamp(4%, calc({{ aqi }} / 3.0 * 1%), 96%);
+                                    background: {{ aqi_hex }};"></div>
+                    </div>
+                    <div class="d-flex justify-content-between mt-1" style="font-size:0.6rem;color:#94a3b8;">
+                        <span>0</span><span>Good</span><span>Moderate</span><span>Poor</span><span>300+</span>
+                    </div>
+                </div>
+            </div>
+            <!-- Commute -->
+            <div class="col-md-3 col-6 animate-result" style="animation-delay: 0.2s;">
+                <div class="stat-card-modern border-bottom border-4 border-primary">
+                    <div class="stat-icon">🚗</div>
+                    <h2 class="fw-bold mb-0 text-primary">{{ commute }} min</h2>
+                    <span class="badge bg-light text-primary border rounded-pill">{{ commute_km }} km away</span>
+                    <p class="text-muted small mt-2 mb-0">Travel to IT Hub</p>
+                </div>
+            </div>
+            <!-- Safety -->
+            <div class="col-md-3 col-6 animate-result" style="animation-delay: 0.3s;">
+                <div class="stat-card-modern border-bottom border-4 {% if crime_score > 80 %}border-success{% else %}border-warning{% endif %}">
+                    <div class="stat-icon">🛡️</div>
+                    <h2 class="fw-bold mb-0">{{ crime_score }}/100</h2>
+                    <span class="badge bg-{% if crime_level == 'Low' %}success{% else %}warning{% endif %} rounded-pill">{{ crime_level }} Crime Risk</span>
+                    <p class="text-muted small mt-2 mb-0">Safety Score</p>
+                </div>
+            </div>
+            <!-- Smart Livability Score (replaces flood card) -->
+            <div class="col-md-3 col-6 animate-result" style="animation-delay: 0.4s;">
+                <div class="stat-card-modern border-bottom border-4"
+                     style="border-color: {{ liv_color }} !important; cursor: default; position: relative; overflow: hidden;">
+                    <!-- Subtle glow bg -->
+                    <div style="position:absolute;top:-20px;right:-20px;width:90px;height:90px;
+                                border-radius:50%;background:{{ liv_color }};opacity:0.08;pointer-events:none;"></div>
+
+                    <!-- Score ring -->
+                    <div style="position:relative;width:72px;height:72px;margin:0 auto 8px;">
+                        <svg width="72" height="72" viewBox="0 0 72 72">
+                            <circle cx="36" cy="36" r="30" fill="none" stroke="#e5e7eb" stroke-width="6"/>
+                            <circle cx="36" cy="36" r="30" fill="none"
+                                    stroke="{{ liv_color }}" stroke-width="6"
+                                    stroke-dasharray="{{ livability_score|floatformat:0 }} 200"
+                                    stroke-dashoffset="0"
+                                    stroke-linecap="round"
+                                    transform="rotate(-90 36 36)"/>
+                        </svg>
+                        <div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+                                    font-size:1.1rem;font-weight:900;color:{{ liv_color }};">
+                            {{ liv_grade }}
+                        </div>
+                    </div>
+
+                    <h2 class="fw-bold mb-1" style="color: {{ liv_color }}; font-size: 2rem;">
+                        {{ livability_score }}<span style="font-size:0.9rem;color:#94a3b8;">/100</span>
+                    </h2>
+                    <span class="aqi-pill" style="background:{{ liv_bg }};color:{{ liv_text }};font-size:0.7rem;padding:3px 10px;">
+                        {{ liv_icon }} {{ liv_tag }}
+                    </span>
+                    <p class="text-muted small mt-2 mb-0" style="font-size:0.68rem;">Smart Livability Score</p>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- IT HUB CONNECTIVITY SECTION -->
+        <div class="row justify-content-center mb-5 animate-result" style="animation-delay: 0.45s;">
+            <div class="col-lg-12">
+                <div class="glass-panel" style="background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 100%); color: white; border-radius: 24px; padding: 28px 30px;">
+                    <div class="d-flex align-items-center gap-3 mb-4">
+                        <div style="background: rgba(59,130,246,0.2); border-radius: 12px; padding: 10px 14px; font-size: 1.5rem;">🚗</div>
+                        <div>
+                            <h5 class="fw-bold mb-0" style="color: white;">IT Hub Connectivity from {{ location }}</h5>
+                            <small style="color: rgba(255,255,255,0.5);">Road distance & estimated travel time to major tech corridors</small>
+                        </div>
+                    </div>
+                    <div class="row g-3">
+                        {% for hub in it_hubs %}
+                        <div class="col-lg-2 col-md-4 col-6">
+                            <div style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1);
+                                        border-radius: 16px; padding: 16px 12px; text-align: center;
+                                        transition: all 0.3s; cursor: default;"
+                                 onmouseover="this.style.background='rgba(59,130,246,0.15)';this.style.borderColor='rgba(59,130,246,0.4)'"
+                                 onmouseout="this.style.background='rgba(255,255,255,0.06)';this.style.borderColor='rgba(255,255,255,0.1)'">
+                                <div style="font-size: 1.8rem; margin-bottom: 8px;">{{ hub.icon }}</div>
+                                <div style="font-size: 0.78rem; font-weight: 700; color: rgba(255,255,255,0.9); margin-bottom: 10px; line-height: 1.2;">{{ hub.name }}</div>
+                                <!-- KM Distance -->
+                                <div style="font-size: 1.6rem; font-weight: 900; color: #60a5fa; line-height: 1;">
+                                    {{ hub.km }} <span style="font-size: 0.7rem; font-weight: 600; color: rgba(255,255,255,0.5);">km</span>
+                                </div>
+                                <!-- Time badge -->
+                                <div style="margin-top: 8px;">
+                                    {% if hub.min <= 15 %}
+                                        <span style="background: #16a34a; color: white; border-radius: 20px; padding: 3px 10px; font-size: 0.7rem; font-weight: 700;">
+                                            ⚡ {{ hub.min }} min
+                                        </span>
+                                    {% elif hub.min <= 30 %}
+                                        <span style="background: #ca8a04; color: white; border-radius: 20px; padding: 3px 10px; font-size: 0.7rem; font-weight: 700;">
+                                            🕐 {{ hub.min }} min
+                                        </span>
+                                    {% elif hub.min <= 50 %}
+                                        <span style="background: #ea580c; color: white; border-radius: 20px; padding: 3px 10px; font-size: 0.7rem; font-weight: 700;">
+                                            🚦 {{ hub.min }} min
+                                        </span>
+                                    {% else %}
+                                        <span style="background: #dc2626; color: white; border-radius: 20px; padding: 3px 10px; font-size: 0.7rem; font-weight: 700;">
+                                            🔴 {{ hub.min }} min
+                                        </span>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+                        {% empty %}
+                        <div class="col-12 text-center text-white-50 py-3">
+                            <i class="fas fa-spinner fa-spin me-2"></i> Loading IT hub distances...
+                        </div>
+                        {% endfor %}
+                    </div>
+                    <!-- Legend -->
+                    <div class="d-flex gap-3 mt-4 flex-wrap" style="font-size: 0.7rem; color: rgba(255,255,255,0.4);">
+                        <span>⚡ ≤15 min — Excellent</span>
+                        <span>🕐 16–30 min — Good</span>
+                        <span>🚦 31–50 min — Moderate</span>
+                        <span>🔴 50+ min — Far</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. MAP AND LANDMARKS -->
+        <div class="row g-4 mb-5 animate-result" style="animation-delay: 0.5s;">
+            <div class="col-lg-8">
+                <div class="glass-panel">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h5 class="fw-bold mb-0"><i class="fas fa-map-marked-alt text-primary me-2"></i> Spatial Geography</h5>
+                        <p class="text-muted small mb-0">Lat: {{ lat|floatformat:4 }}, Lon: {{ lon|floatformat:4 }}</p>
+                    </div>
+                    <div id="map"></div>
+                </div>
+            </div>
+            <div class="col-lg-4">
+                <div class="glass-panel">
+                    <h5 class="fw-bold mb-4"><i class="fas fa-landmark text-primary me-2"></i> Nearest Landmark Connectivity</h5>
+                    <div class="landmarks-list">
+                        {% for lm in landmarks %}
+                        <div class="landmark-item d-flex justify-content-between align-items-center">
+                            <div>
+                                <h6 class="fw-bold mb-0 text-dark">{{ lm.name }}</h6>
+                                <small class="text-muted">{{ lm.time }} min travel time</small>
+                            </div>
+                            <div class="text-end">
+                                <span class="badge bg-primary rounded-pill">{{ lm.dist }} km</span>
+                            </div>
+                        </div>
+                        {% empty %}
+                        <p class="text-muted text-center py-4">No major landmarks detected nearby.</p>
+                        {% endfor %}
+                    </div>
+                    
+                    <hr class="my-4 text-muted opacity-25">
+                    
+                    <h6 class="fw-bold small text-uppercase text-secondary mb-3">Safety Insights</h6>
+                    <div class="alert alert-light border-0 shadow-sm rounded-4 p-3 mb-0" style="font-size: 0.85rem; line-height: 1.6;">
+                        <strong>{{ location }} Note:</strong> {{ crime_desc }}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 4. AQI BREAKDOWN AND PRICE COMPARISON -->
+        <div class="row g-4 mb-5 animate-result" style="animation-delay: 0.6s;">
+            <!-- Price Comparison -->
+            <div class="col-lg-4">
+                <div class="glass-panel text-center">
+                    <h6 class="fw-bold text-uppercase text-secondary mb-4 small ls-1">Valuation vs Market Trend</h6>
+                    <div style="height: 250px; position: relative;">
+                        <canvas id="priceChart"></canvas>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- AQI Breakdown -->
+            <div class="col-lg-8">
+                <div class="glass-panel">
+                    <h6 class="fw-bold text-uppercase text-secondary mb-4 small ls-1">Granular AQI Pollutant Breakdown (µg/m³)</h6>
+                    <div class="row g-3">
+                        <div class="col-md-3 col-6">
+                            <div class="border rounded-4 p-3 text-center">
+                                <small class="text-muted d-block mb-1">PM 2.5</small>
+                                <span class="h5 fw-bold">{{ pm25 }}</span>
+                            </div>
+                        </div>
+                        <div class="col-md-3 col-6">
+                            <div class="border rounded-4 p-3 text-center">
+                                <small class="text-muted d-block mb-1">PM 10</small>
+                                <span class="h5 fw-bold">{{ pm10 }}</span>
+                            </div>
+                        </div>
+                        <div class="col-md-3 col-6">
+                            <div class="border rounded-4 p-3 text-center">
+                                <small class="text-muted d-block mb-1">Ozone (O₃)</small>
+                                <span class="h5 fw-bold">{{ o3 }}</span>
+                            </div>
+                        </div>
+                        <div class="col-md-3 col-6">
+                            <div class="border rounded-4 p-3 text-center">
+                                <small class="text-muted d-block mb-1">NO₂</small>
+                                <span class="h5 fw-bold">{{ no2 }}</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 5. SMART LOCATION INTELLIGENCE (Places API) -->
+        <div class="row justify-content-center mb-5 animate-result" style="animation-delay: 0.7s;">
+            <div class="col-lg-12">
+                <div class="glass-panel" style="background: linear-gradient(135deg, #112d4e, #3f72af); color: white;">
+                    <div class="px-3">
+                        <h5 class="fw-bold mb-4">🛰️ Smart Location Proximity (Google Places)</h5>
+                        <div class="row g-4 text-center">
+                            <!-- School -->
+                            <div class="col-md-3 col-6">
+                                <div class="bg-white text-dark rounded-4 p-3 shadow-sm">
+                                    <div style="font-size: 2rem; margin-bottom: 5px;">🏫</div>
+                                    <h5 class="fw-bold mb-0">{{ dist_school }} km</h5>
+                                    <div class="fw-semibold mt-1" style="font-size:0.75rem;color:#334155;line-height:1.3;">{{ school_name }}</div>
+                                    <small class="text-muted text-uppercase fw-bold" style="font-size:0.6rem;">Nearest School</small>
+                                </div>
+                            </div>
+                            <!-- Hospital -->
+                            <div class="col-md-3 col-6">
+                                <div class="bg-white text-dark rounded-4 p-3 shadow-sm">
+                                    <div style="font-size: 2rem; margin-bottom: 5px;">🏥</div>
+                                    <h5 class="fw-bold mb-0 text-danger">{{ dist_hospital }} km</h5>
+                                    <div class="fw-semibold mt-1" style="font-size:0.75rem;color:#334155;line-height:1.3;">{{ hospital_name }}</div>
+                                    <small class="text-muted text-uppercase fw-bold" style="font-size:0.6rem;">Nearest Hospital</small>
+                                </div>
+                            </div>
+                            <!-- Metro -->
+                            <div class="col-md-3 col-6">
+                                <div class="bg-white text-dark rounded-4 p-3 shadow-sm"
+                                     style="border-bottom: 3px solid #2563eb;">
+                                    <div style="font-size: 2rem; margin-bottom: 5px;">🚇</div>
+                                    <h5 class="fw-bold mb-0 text-primary">{{ dist_metro }} km</h5>
+                                    <div class="fw-bold mt-1" style="font-size:0.78rem;color:#1d4ed8;line-height:1.3;">{{ metro_name }}</div>
+                                    <small class="text-muted text-uppercase fw-bold" style="font-size:0.6rem;">Nearest Metro Station</small>
+                                </div>
+                            </div>
+                            <!-- Mall -->
+                            <div class="col-md-3 col-6">
+                                <div class="bg-white text-dark rounded-4 p-3 shadow-sm">
+                                    <div style="font-size: 2rem; margin-bottom: 5px;">🛍️</div>
+                                    <h5 class="fw-bold mb-0 text-warning">{{ dist_mall }} km</h5>
+                                    <div class="fw-semibold mt-1" style="font-size:0.75rem;color:#334155;line-height:1.3;">{{ mall_name }}</div>
+                                    <small class="text-muted text-uppercase fw-bold" style="font-size:0.6rem;">Nearest Mall</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 6. AVAILABLE LISTINGS SECTION -->
+        <div class="row mb-5 animate-result" style="animation-delay: 0.8s;">
+            <div class="col-12">
+                <div class="d-flex align-items-center mb-4">
+                    <div class="bg-primary rounded-circle p-2 me-3 shadow-sm">
+                        <i class="fas fa-city text-white"></i>
+                    </div>
+                    <h3 class="fw-bold mb-0 text-dark">Suggested Listings in {{ location }}</h3>
+                </div>
+            </div>
+            
+            {% for list in listings %}
+            <div class="col-lg-4 mb-4">
+                <div class="glass-panel hover-card h-100 p-0 overflow-hidden border-0 shadow-lg">
+                    <div class="p-4">
+                        <div class="d-flex justify-content-between align-items-start mb-3">
+                            <span class="badge bg-primary-light text-primary px-3 py-2 rounded-pill fw-bold">Verified Listing</span>
+                            <h4 class="fw-bold text-primary mb-0">₹ {{ list.price }}</h4>
+                        </div>
+                        <h5 class="fw-bold text-dark mb-1">{{ list.name }}</h5>
+                        <p class="text-muted small mb-3"><i class="fas fa-map-marker-alt me-1 text-danger"></i> {{ list.address }}</p>
+                        
+                        <div class="d-flex gap-3 mb-0">
+                            <div class="bg-light px-3 py-2 rounded-3 text-center flex-fill">
+                                <small class="text-muted d-block">BHK</small>
+                                <span class="fw-bold">{{ list.bhk }}</span>
+                            </div>
+                            <div class="bg-light px-3 py-2 rounded-3 text-center flex-fill">
+                                <small class="text-muted d-block">Area</small>
+                                <span class="fw-bold">{{ list.sqft }}</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="bg-primary bg-opacity-10 p-3 text-center border-top">
+                        <button class="btn btn-primary btn-sm rounded-pill w-100 fw-bold" onclick="focusListing({{ list.lat }}, {{ list.lon }}, '{{ list.name|escapejs }}')">
+                            <i class="fas fa-location-arrow me-1"></i> Exact Location
+                        </button>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+
+        <div class="text-center mt-4">
+            <a href="{% url 'dashboard' %}" class="btn btn-primary btn-lg rounded-pill px-5 py-3 shadow-lg fw-bold">
+                <i class="fas fa-search me-2"></i> Predict Another Location
+            </a>
+        </div>
+
+    </div>
+</div>
+
+<!-- LEAFLET JS -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<!-- CHART JS -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<script>
+    document.addEventListener("DOMContentLoaded", function() {
+        const propLat = {{ lat|default:17.3850 }};
+        const propLon = {{ lon|default:78.4867 }};
+        const locName = "{{ location }}";
+
+        // ── MAP SETUP ──
+        const map = L.map('map').setView([propLat, propLon], 14);
+        window.mainMap = map; // Global access for focus
+        
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; OpenStreetMap contributors'
+        }).addTo(map);
+
+        const mainIcon = L.icon({
+            iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-blue.png',
+            shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/0.7.7/images/marker-shadow.png',
+            iconSize: [25, 41],
+            iconAnchor: [12, 41],
+            popupAnchor: [1, -34],
+            shadowSize: [41, 41]
+        });
+
+        const houseIcon = L.icon({
+            iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-red.png',
+            shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/0.7.7/images/marker-shadow.png',
+            iconSize: [25, 41],
+            iconAnchor: [12, 41],
+            popupAnchor: [1, -34],
+            shadowSize: [41, 41]
+        });
+
+        // ── AQI badge color helper ──
+        function aqiBadgeStyle(level) {
+            const styles = {
+                1: 'background:#dcfce7;color:#166534;',
+                2: 'background:#fef9c3;color:#854d0e;',
+                3: 'background:#ffedd5;color:#9a3412;',
+                4: 'background:#fee2e2;color:#991b1b;',
+                5: 'background:#fca5a5;color:#7f1d1d;'
+            };
+            return styles[level] || 'background:#e5e7eb;color:#374151;';
+        }
+        const aqiLabels = {1:'Good',2:'Fair',3:'Moderate',4:'Poor',5:'Very Poor'};
+        const propAqiLevel  = {{ aqi_level|default:3 }};
+        const propAqiValue  = {{ aqi|default:0 }};
+        const propAqiLabel  = aqiLabels[propAqiLevel] || 'N/A';
+
+        // ── CENTER MARKER POPUP ──
+        const centerPopup = `
+            <div style="font-family:'Inter',system-ui,sans-serif; min-width:220px; padding:4px;">
+                <div style="font-size:0.75rem;text-transform:uppercase;letter-spacing:1px;color:#64748b;margin-bottom:4px;">📍 Selected Area</div>
+                <div style="font-size:1rem;font-weight:800;color:#0f172a;margin-bottom:6px;">${locName}</div>
+                <div style="font-size:0.8rem;color:#475569;margin-bottom:8px;">
+                    Hyderabad, Telangana, India
+                </div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+                    <span style="background:#eff6ff;color:#1d4ed8;border-radius:6px;padding:3px 8px;font-size:0.72rem;font-weight:600;">
+                        🌐 ${propLat.toFixed(4)}°N, ${propLon.toFixed(4)}°E
+                    </span>
+                </div>
+                <div style="display:flex;align-items:center;gap:8px;border-top:1px solid #f1f5f9;padding-top:8px;">
+                    <span style="font-size:0.72rem;color:#64748b;">Air Quality:</span>
+                    <span style="${aqiBadgeStyle(propAqiLevel)}border-radius:20px;padding:2px 10px;font-size:0.72rem;font-weight:700;">
+                        AQI ${propAqiValue} · ${propAqiLabel}
+                    </span>
+                </div>
+            </div>`;
+        L.marker([propLat, propLon], {icon: mainIcon}).addTo(map)
+            .bindPopup(centerPopup, {maxWidth: 280}).openPopup();
+
+        // ── LISTING MARKERS ──
+        {% for list in listings %}
+        {
+            const lLat = {{ list.lat }};
+            const lLon = {{ list.lon }};
+            const listingPopup = `
+                <div style="font-family:'Inter',system-ui,sans-serif; min-width:220px; padding:4px;">
+                    <div style="font-size:0.75rem;text-transform:uppercase;letter-spacing:1px;color:#64748b;margin-bottom:4px;">🏠 Available Listing</div>
+                    <div style="font-size:1rem;font-weight:800;color:#0f172a;margin-bottom:2px;">{{ list.name }}</div>
+                    <div style="font-size:0.8rem;color:#475569;margin-bottom:6px;">{{ list.address }}</div>
+                    <div style="font-size:1rem;font-weight:800;color:#1d4ed8;margin-bottom:8px;">₹ {{ list.price }}</div>
+                    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+                        <span style="background:#eff6ff;color:#1d4ed8;border-radius:6px;padding:3px 8px;font-size:0.72rem;font-weight:600;">
+                            🌐 ${lLat.toFixed(4)}°N, ${lLon.toFixed(4)}°E
+                        </span>
+                        <span style="background:#f0fdf4;color:#166534;border-radius:6px;padding:3px 8px;font-size:0.72rem;font-weight:600;">
+                            {{ list.bhk }} BHK · {{ list.sqft }} sq.ft
+                        </span>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:8px;border-top:1px solid #f1f5f9;padding-top:8px;">
+                        <span style="font-size:0.72rem;color:#64748b;">Air Quality:</span>
+                        <span style="${aqiBadgeStyle(propAqiLevel)}border-radius:20px;padding:2px 10px;font-size:0.72rem;font-weight:700;">
+                            AQI ${propAqiValue} · ${propAqiLabel}
+                        </span>
+                    </div>
+                </div>`;
+            L.marker([lLat, lLon], {icon: houseIcon}).addTo(map)
+                .bindPopup(listingPopup, {maxWidth: 280});
+        }
+        {% endfor %}
+
+        // Add circle
+        L.circle([propLat, propLon], {
+            color: '#3f72af',
+            fillColor: '#3f72af',
+            fillOpacity: 0.1,
+            radius: 2000
+        }).addTo(map);
+
+        // ── CHART SETUP ──
+        const ctx = document.getElementById('priceChart').getContext('2d');
+        const predictedVal = {{ raw_price|default:0 }};
+        const marketVal = {{ market_avg|default:0 }};
+
+        new Chart(ctx, {
+            type: 'doughnut',
+            data: {
+                labels: ['Projected Value', 'Market Avg'],
+                datasets: [{
+                    data: [predictedVal, marketVal],
+                    backgroundColor: ['#112d4e', '#dbe2ef'],
+                    borderWidth: 0,
+                    hoverOffset: 12
+                }]
+            },
+            options: {
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { position: 'bottom', labels: { boxWidth: 12, padding: 20 } },
+                    tooltip: {
+                        callbacks: {
+                            label: function(item) {
+                                let val = item.raw;
+                                return ' ₹ ' + (val/100000).toFixed(1) + ' Lakhs';
+                            }
+                        }
+                    }
+                },
+                cutout: '70%'
+            }
+        });
+    });
+
+    function focusListing(lat, lon, name) {
+        if(window.mainMap) {
+            window.mainMap.setView([lat, lon], 16, {animate: true});
+            // Open popup for this location (hacky way to find it)
+            window.mainMap.eachLayer(function(layer) {
+                if(layer instanceof L.Marker && layer.getLatLng().lat == lat) {
+                    layer.openPopup();
+                }
+            });
+            // Scroll to map
+            document.getElementById('map').scrollIntoView({behavior: 'smooth', block: 'center'});
+        }
+    }
+</script>
+
+{% endblock %}

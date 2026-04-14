@@ -1,0 +1,10 @@
+Django
+pandas
+numpy
+xgboost
+scikit-learn
+requests
+shap
+matplotlib
+seaborn
+folium

@@ -1,0 +1,150 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block content %}
+
+<style>
+    /* Full Page Background */
+    .login-container {
+        min-height: 100vh;
+        background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+    }
+
+    /* Glass Card Effect */
+    .login-card {
+        background: white;
+        border-radius: 20px;
+        box-shadow: 0 20px 40px rgba(0,0,0,0.2);
+        overflow: hidden;
+        display: flex;
+        max-width: 900px;
+        width: 100%;
+        min-height: 550px;
+    }
+
+    /* Left Side (Image) */
+    .login-image {
+        width: 50%;
+        /* Online high-quality real estate image */
+        background: url('https://images.unsplash.com/photo-1560518883-ce09059eeffa?ixlib=rb-4.0.3&auto=format&fit=crop&w=1073&q=80') no-repeat center center;
+        /* IF USING LOCAL FILE, USE THIS INSTEAD: background: url("{% static 'images/login.jpg' %}") no-repeat center center; */
+        background-size: cover;
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: white;
+        text-align: center;
+        padding: 40px;
+    }
+    
+    .login-image::before {
+        content: "";
+        position: absolute;
+        top: 0; left: 0; right: 0; bottom: 0;
+        background: rgba(0, 0, 0, 0.5); /* Darker Overlay for better text readability */
+    }
+
+    .login-text {
+        position: relative;
+        z-index: 2;
+    }
+
+    /* Right Side (Form) */
+    .login-form {
+        width: 50%;
+        padding: 50px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+    }
+
+    /* Modern Inputs */
+    .input-field {
+        background: #f8f9fa;
+        border: 1px solid #e9ecef;
+        border-radius: 10px;
+        padding: 15px;
+        width: 100%;
+        margin-bottom: 20px;
+        font-size: 14px;
+        transition: 0.3s;
+    }
+    .input-field:focus {
+        background: #fff;
+        border-color: #ffc107;
+        box-shadow: 0 0 0 4px rgba(255, 193, 7, 0.1);
+        outline: none;
+    }
+
+    /* Button */
+    .btn-login {
+        background: #212529;
+        color: white;
+        border: none;
+        padding: 15px;
+        border-radius: 10px;
+        font-weight: bold;
+        width: 100%;
+        cursor: pointer;
+        transition: 0.3s;
+    }
+    .btn-login:hover {
+        background: #000;
+        transform: translateY(-2px);
+    }
+
+    /* Mobile Responsive */
+    @media (max-width: 768px) {
+        .login-card { flex-direction: column; height: auto; }
+        .login-image { display: none; } 
+        .login-form { width: 100%; padding: 30px; }
+    }
+</style>
+
+<div class="login-container">
+    <div class="login-card animate-zoom">
+        
+        <div class="login-image">
+            <div class="login-text">
+                <i class="fa-solid fa-house-lock mb-4 d-block text-warning" style="font-size: 3rem;"></i>
+                <h2 class="fw-bold display-6">Welcome Back!</h2>
+                <p class="mt-3">Log in to access your <strong>SmartHouse AI</strong> dashboard and saved predictions.</p>
+            </div>
+        </div>
+
+        <div class="login-form">
+            <div class="text-center mb-4">
+                <h3 class="fw-bold mb-2">Sign In</h3>
+                <p class="text-muted small">Enter your credentials to continue.</p>
+            </div>
+
+            <form method="POST">
+                {% csrf_token %}
+                
+                <div class="mb-3">
+                    <label class="small fw-bold text-uppercase text-muted">Username / Email</label>
+                    <input type="text" name="username" class="input-field" placeholder="Enter your username" required>
+                </div>
+
+                <div class="mb-3">
+                    <label class="small fw-bold text-uppercase text-muted">Password</label>
+                    <input type="password" name="password" class="input-field" placeholder="••••••••" required>
+                </div>
+
+                <button type="submit" class="btn-login mt-2">
+                    <i class="fa-solid fa-right-to-bracket me-2"></i> Login
+                </button>
+            </form>
+
+            <div class="text-center mt-4">
+                <small class="text-muted">New here? <a href="{% url 'register' %}" class="fw-bold text-warning text-decoration-none">Create an Account</a></small>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}

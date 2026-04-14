@@ -1,0 +1,43 @@
+{% extends 'base.html' %}
+{% block content %}
+<header class="py-5 bg-dark text-white d-flex align-items-center" style="min-height: 400px; margin-top: -80px; padding-top: 100px !important;">
+    <div class="container text-center animate-up">
+        <h1 class="display-3 fw-bold">About The Project</h1>
+        <p class="lead text-secondary">Bridging the gap between Machine Learning and Real Estate.</p>
+    </div>
+</header>
+
+<section class="py-5">
+    <div class="container py-5">
+        
+        <div class="row align-items-center mb-5">
+            <div class="col-md-6 animate-up">
+                <img src="https://images.unsplash.com/photo-1560518883-ce09059eeffa?ixlib=rb-1.2.1&auto=format&fit=crop&w=800&q=80" class="img-fluid rounded-4 shadow-lg" alt="Analysis">
+            </div>
+            <div class="col-md-6 ps-md-5 animate-up delay-1">
+                <h6 class="text-warning fw-bold text-uppercase mt-4 mt-md-0">The Problem</h6>
+                <h2 class="fw-bold mb-3">Real Estate Pricing is Chaotic</h2>
+                <p class="text-muted">Buyers are often unaware of the true value of a property. Factors like pollution, flood zones, and commute times are rarely transparent in listings.</p>
+                <p class="text-muted">We aimed to solve this by creating a centralized system that doesn't just look at square footage, but at the <strong>livability</strong> of the home.</p>
+            </div>
+        </div>
+
+        <div class="row align-items-center flex-row-reverse">
+            <div class="col-md-6 animate-up">
+                <img src="https://images.unsplash.com/photo-1451187580459-43490279c0fa?ixlib=rb-1.2.1&auto=format&fit=crop&w=800&q=80" class="img-fluid rounded-4 shadow-lg" alt="Tech">
+            </div>
+            <div class="col-md-6 pe-md-5 animate-up delay-1">
+                <h6 class="text-primary fw-bold text-uppercase mt-4 mt-md-0">The Solution</h6>
+                <h2 class="fw-bold mb-3">Powered by XGBoost & Live APIs</h2>
+                <p class="text-muted">Our system uses the <strong>XGBoost Regressor</strong>, a powerful Machine Learning algorithm known for its speed and performance. We trained it on thousands of Hyderabad property records.</p>
+                <ul class="list-unstyled mt-3">
+                    <li class="mb-2"><i class="fas fa-check-circle text-success me-2"></i> OpenWeatherMap API for Air Quality</li>
+                    <li class="mb-2"><i class="fas fa-check-circle text-success me-2"></i> Google Maps API for Commute Times</li>
+                    <li class="mb-2"><i class="fas fa-check-circle text-success me-2"></i> Custom Algorithms for Crime & Flood Logic</li>
+                </ul>
+            </div>
+        </div>
+
+    </div>
+</section>
+{% endblock %}
